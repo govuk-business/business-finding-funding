@@ -50,7 +50,14 @@ export function journeyRoutes ({ companiesHouse, postcodes, session }: JourneyOp
   // Every page sends the visitor to the right question if they have skipped
   // ahead, or if their answers have been lost, for example after closing
   // the browser.
-  router.use(JOURNEY_PATHS, session, express.urlencoded({ extended: false }), (req, res, next) => {
+  router.use(JOURNEY_PATHS, session, express.urlencoded({ extended: false }), async (req, res, next) => {
+    // "Start now" always means the question route, so going to its first
+    // page leaves the description route. The answers need giving again, as
+    // they do when a different company is chosen.
+    if (req.baseUrl === '/business-name' && req.session.answers.route === 'describe') {
+      await save(req, {})
+    }
+
     if (canVisit(req.baseUrl, req.session.answers)) return next()
     res.redirect(nextPath(req.session.answers))
   })
@@ -304,7 +311,9 @@ export function journeyRoutes ({ companiesHouse, postcodes, session }: JourneyOp
 
   router.get(CHECK_ANSWERS, (req, res) => {
     const answers = req.session.answers
-    const company = answers.company!
+    // There is no company when the visitor described their business in
+    // their own words.
+    const company = answers.company
     const area = answers.area!
 
     function labels (options: Option[], values: string[] = []): { html: string } {
@@ -326,8 +335,10 @@ export function journeyRoutes ({ companiesHouse, postcodes, session }: JourneyOp
 
     res.render('journey/check-answers', {
       backLink: back(req),
+      described: answers.route === 'describe',
+      canChangeDescription: Boolean(answers.description),
       rows: [
-        row('Company', { text: `${company.name} (${company.number})` }, '/business-name'),
+        company && row('Company', { text: `${company.name} (${company.number})` }, '/business-name'),
         row('Funding area', { text: `${area.localAuthority} (${area.postcode})` }, answers.useRegisteredAddress ? '/registered-address' : '/postcode'),
         row('Sector', labels(SECTORS, answers.sectors), '/sector'),
         row('What you’re trying to achieve', labels(PURPOSES, answers.purposes), '/purpose'),
