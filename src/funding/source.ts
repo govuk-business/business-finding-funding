@@ -1,3 +1,4 @@
+import { LoggableError } from '../loggable'
 import { checkFunding, loadFunding, type FundingData } from './schemes'
 
 // Where Find funding gets its funding schemes: the data file in this
@@ -35,7 +36,7 @@ export class FundingApi implements FundingSource {
         headers: { Accept: 'application/json' },
         signal: AbortSignal.timeout(TIMEOUT_MS)
       })
-      if (!res.ok) throw new Error(`The funding data API returned ${res.status}`)
+      if (!res.ok) throw new LoggableError(`The funding data API returned ${res.status}`)
 
       const data = checkFunding(await res.json(), 'the funding data API')
       this.cached = { data, fetchedAt: this.now() }

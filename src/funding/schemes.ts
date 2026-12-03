@@ -1,5 +1,6 @@
 import fs from 'node:fs'
 import path from 'node:path'
+import { LoggableError } from '../loggable'
 
 // A funding scheme a business could apply for. Schemes are kept in a JSON
 // file and checked when the app starts, so a mistake in the data stops the
@@ -119,7 +120,7 @@ export function checkFunding (data: unknown, source: string): FundingData {
   const problems = checkSchemes(schemes)
 
   if (typeof example !== 'boolean') problems.unshift('example must be true or false')
-  if (problems.length) throw new Error(`Problems with ${source}:\n${problems.join('\n')}`)
+  if (problems.length) throw new LoggableError(`Problems with ${source}:\n${problems.join('\n')}`)
   return { example, schemes } as FundingData
 }
 

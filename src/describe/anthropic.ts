@@ -1,4 +1,5 @@
 import Anthropic from '@anthropic-ai/sdk'
+import { LoggableError } from '../loggable'
 import type { Conversation, Interpretation, Interpreter } from './interpreter'
 import { conversationText, INSTRUCTIONS, REPLY_FORMAT } from './prompt'
 
@@ -68,10 +69,10 @@ interface Options {
   apiKey: string
   // Leave out for DEFAULT_MODEL.
   model?: string
-  // Adds the API's own message to the log when it rejects the form of a
-  // request (a 400). It is for finding mistakes while developing. It is
-  // left off in production, because the API does not promise that such a
-  // message never quotes what was sent.
+  // Adds the API's own message to the error when it rejects the form of a
+  // request (a 400). The API does not promise that such a message never
+  // quotes what was sent, so the app never sets this. It is for the test
+  // set script, which only sends made-up text.
   describeBadRequests?: boolean
   client?: MessagesClient
   // Called with what each call used. Leave out to write it to the logs.
@@ -96,17 +97,18 @@ export class AnthropicInterpreter implements Interpreter {
     this.record = record
   }
 
-  // Describes a failure without anything the visitor wrote.
-  private failure (err: unknown): Error {
+  // Describes a failure without anything the visitor wrote, in a message
+  // written to be logged.
+  private failure (err: unknown): LoggableError {
     // The overall time limit stops the call in the same way as a user would.
-    if (err instanceof Anthropic.APIConnectionTimeoutError || err instanceof Anthropic.APIUserAbortError) return new Error('Anthropic\'s API took too long')
-    if (err instanceof Anthropic.APIConnectionError) return new Error('Anthropic\'s API could not be reached')
+    if (err instanceof Anthropic.APIConnectionTimeoutError || err instanceof Anthropic.APIUserAbortError) return new LoggableError('Anthropic\'s API took too long')
+    if (err instanceof Anthropic.APIConnectionError) return new LoggableError('Anthropic\'s API could not be reached')
     if (err instanceof Anthropic.APIError) {
       const status = err.status ?? 0
       const detail = SETUP_PROBLEMS.includes(status) || (status === 400 && this.describeBadRequests) ? `: ${err.message}` : ''
-      return new Error(`Anthropic's API returned ${err.status} ${err.type ?? 'error'} (request ${err.requestID ?? 'unknown'})${detail}`)
+      return new LoggableError(`Anthropic's API returned ${err.status} ${err.type ?? 'error'} (request ${err.requestID ?? 'unknown'})${detail}`)
     }
-    return new Error('The reply from Anthropic\'s API could not be read')
+    return new LoggableError('The reply from Anthropic\'s API could not be read')
   }
 
   async interpret (conversation: Conversation): Promise<Interpretation> {
@@ -140,9 +142,9 @@ export class AnthropicInterpreter implements Interpreter {
     })
 
     if (message.stop_reason === 'refusal') {
-      throw new Error(`Anthropic's safety checks declined the request (${message.stop_details?.category ?? 'no category'})`)
+      throw new LoggableError(`Anthropic's safety checks declined the request (${message.stop_details?.category ?? 'no category'})`)
     }
-    if (message.stop_reason !== 'end_turn') throw new Error(`The reply from Anthropic's API stopped early (${message.stop_reason})`)
+    if (message.stop_reason !== 'end_turn') throw new LoggableError(`The reply from Anthropic's API stopped early (${message.stop_reason})`)
 
     const text = message.content.findLast((block) => block.type === 'text')?.text
     let reply: Record<string, unknown>

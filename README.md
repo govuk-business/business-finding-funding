@@ -66,6 +66,7 @@ Every response also sends an `X-Robots-Tag: noindex, nofollow` header so the sit
 | `src/describe/anthropic.ts` | The AI step, calling a model through Anthropic's API |
 | `src/describe/made-up.ts` | A made-up AI step that looks for key words, for running locally without a key |
 | `src/describe/routes.ts` | The Express routes for the pages where a visitor describes their business and answers follow-up questions |
+| `src/loggable.ts`    | Which errors may have their message written to the logs, so that what a visitor typed never is |
 | `src/funding/schemes.ts` | The format of the funding data, and the checks run on it when the app starts |
 | `src/funding/source.ts` | Where the schemes come from: the data file, or the funding data API |
 | `src/funding/match.ts` | The rules for which schemes to show and which are most relevant |
@@ -135,7 +136,7 @@ When `ANTHROPIC_API_KEY` is set, the AI step calls a model through [Anthropic's 
 - The model is `claude-opus-5-5`, at its lowest effort setting, unless `ANTHROPIC_MODEL` names another
 - An attempt is given 12 seconds, and one more is made if it fails. The whole call is stopped after 20 seconds, so the visitor is never left waiting longer than Heroku allows. If it still fails, the normal question pages take over
 - If Anthropic's safety checks decline a request, the API tries it once on the model Anthropic recommends for that case. If that is declined too, the normal question pages take over
-- Each call writes one line to the logs with the model, the number of tokens used and the time taken, for working out cost. Failures are logged with the API's status and request ID. When running locally, the API's own message is added if it rejects the form of a request, to help find mistakes. In production it is left out, because it might quote what was sent
+- Each call writes one line to the logs with the model, the number of tokens used and the time taken, for working out cost. Failures are logged with the API's status and request ID. The reason the API gives for rejecting the form of a request is left out, because it might quote what was sent. The test set script shows it, to help find mistakes
 
 Without the key:
 
@@ -244,7 +245,7 @@ npm run describe:test-set -- --set misuse --kind distress
 
 The pages for describing a business take free text from anyone who can reach them, so they are built to limit what misuse can do:
 
-- **Nothing the visitor typed is written to the logs.** This holds when the AI step fails, when the text is refused, and when a request cannot be read at all. The app never prints a whole error, because some errors carry the request. The library that calls the AI model is set so that the `ANTHROPIC_LOG` setting cannot make it log requests
+- **Nothing the visitor typed is written to the logs.** This holds when the AI step fails, when the text is refused, and when a request cannot be read at all. An error can carry the request, or quote it in its message. So on these pages, and for any error that was not expected, the message of an error is only logged if it was written to be logged (`LoggableError` in `src/loggable.ts`), such as "Anthropic's API returned 429". Any other error is logged by its kind and where in the code it happened. When Anthropic's API rejects a request, the reason it gives is not logged, because it could quote the request. Only the test set script shows it, because it sends made-up text. The library that calls the AI model is set so that the `ANTHROPIC_LOG` setting cannot make it log requests
 - **The forms are small.** A description is 1,200 characters at most and a reply 500. A form over 20 KB, or with more than 10 fields, is refused before it is read
 - **The text is tidied** before it is kept or sent. Control characters and the hidden characters that reverse the direction of text are removed
 - **Instructions in the text have little to act on.** The AI model has no tools, sees no secrets and no other visitor's text, and can only reply in the fixed form. Every value it returns is checked

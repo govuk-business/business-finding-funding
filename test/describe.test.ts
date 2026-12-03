@@ -5,6 +5,7 @@ import { MadeUpInterpreter } from '../src/describe/made-up'
 import { decryptAnswers } from '../src/funding/results-link'
 import type { Answers } from '../src/journey/answers'
 import { canVisit, nextPath, previousPath, tidy } from '../src/journey/steps'
+import { LoggableError } from '../src/loggable'
 import { FakeNotify } from '../src/notify'
 import type { Area } from '../src/postcodes'
 import { Browser, startServer, type TestServer } from './helpers'
@@ -333,7 +334,7 @@ test('the normal pages take over if the AI step fails, and the description is no
   console.error = (...args: unknown[]) => { logged.push(args.join(' ')) }
 
   try {
-    interpreter.reply = new Error('The AI service took too long')
+    interpreter.reply = new LoggableError('The AI service took too long')
     const res = await b.post('/describe', { description: BAKERY })
     assert.equal(res.status, 503)
     const body = await res.text()
@@ -422,7 +423,7 @@ test('the normal pages take over if the AI step returns something that cannot be
 })
 
 test('the postcode page asks if the postcode look-up fails, and the description is not logged', async () => {
-  const failing = await startServer({}, { interpreter, postcodes: { find: async () => { throw new Error('postcodes.io returned 500') } } })
+  const failing = await startServer({}, { interpreter, postcodes: { find: async () => { throw new LoggableError('postcodes.io returned 500') } } })
   const logged: string[] = []
   const error = console.error
   console.error = (...args: unknown[]) => { logged.push(args.join(' ')) }
@@ -436,6 +437,40 @@ test('the postcode page asks if the postcode look-up fails, and the description 
   }
 
   assert.deepEqual(logged, ['A postcode the visitor wrote could not be looked up: postcodes.io returned 500'])
+})
+
+test('an error that quotes what the visitor wrote is logged by its kind alone', async () => {
+  const quoting = (): Error => new TypeError(`Could not read: ${BAKERY} at M60 2LA`)
+  const failing = await startServer({}, { interpreter, postcodes: { find: async () => { throw quoting() } } })
+  const logged: string[] = []
+  const error = console.error
+  console.error = (...args: unknown[]) => { logged.push(args.join(' ')) }
+
+  try {
+    const b = new Browser(failing.baseUrl)
+
+    // The AI step fails on the description, then on a reply.
+    interpreter.reply = quoting()
+    assert.equal((await b.post('/describe', { description: BAKERY })).status, 503)
+
+    interpreter.reads({ sectors: ['hospitality'] }, { about: ['purposes'], question: 'What is the money for?' })
+    await b.post('/describe', { description: BAKERY })
+    interpreter.reply = quoting()
+    assert.equal((await b.post('/describe/question', { reply: 'A bigger oven' })).status, 503)
+
+    // The postcode look-up fails.
+    interpreter.reads(EVERYTHING)
+    assertRedirect(await b.post('/describe', { description: BAKERY }), '/postcode')
+  } finally {
+    console.error = error
+    failing.close()
+  }
+
+  assert.deepEqual(logged, [
+    'The AI step could not read your description: an unexpected TypeError',
+    'The AI step could not read your answer: an unexpected TypeError',
+    'A postcode the visitor wrote could not be looked up: an unexpected TypeError'
+  ])
 })
 
 // Follow-up questions
@@ -654,7 +689,7 @@ test('the normal pages take over if the AI step fails on a reply, and the reply 
   console.error = (...args: unknown[]) => { logged.push(args.join(' ')) }
 
   try {
-    interpreter.reply = new Error('The AI service took too long')
+    interpreter.reply = new LoggableError('The AI service took too long')
     const res = await b.post('/describe/question', { reply: 'Two more developers' })
     assert.equal(res.status, 503)
     const body = await res.text()

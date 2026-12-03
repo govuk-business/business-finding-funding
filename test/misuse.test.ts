@@ -5,6 +5,7 @@ import { anthropicClient, AnthropicInterpreter, type MessagesClient } from '../s
 import { usableQuestion, type Conversation, type Interpretation, type Interpreter } from '../src/describe/interpreter'
 import { limited } from '../src/describe/limit'
 import type { Answers } from '../src/journey/answers'
+import { loggable, loggableWithPlace, LoggableError } from '../src/loggable'
 import { FakeNotify } from '../src/notify'
 import { Browser, startServer, type TestServer } from './helpers'
 
@@ -72,7 +73,7 @@ test('nothing the visitor typed is logged, whatever happens to the description',
   const replies: unknown[] = [
     { understood: true, reading: { sectors: ['hospitality'] }, nextQuestion: { about: ['purposes'], question: `What will ${TYPED} spend the money on?` } },
     { understood: false, reading: {} },
-    new Error('The AI service took too long'),
+    new LoggableError('The AI service took too long'),
     null,
     { understood: true, reading: { postcode: 'ZZ1 1ZZ' } }
   ]
@@ -88,7 +89,7 @@ test('nothing the visitor typed is logged, whatever happens to the description',
       // A reply to a follow-up question, read and then failing.
       interpreter.reply = { understood: true, reading: { sectors: ['hospitality'] } }
       await b.post('/describe/question', { reply: `${TYPED} says equipment` })
-      interpreter.reply = new Error('The AI service took too long')
+      interpreter.reply = new LoggableError('The AI service took too long')
       await b.post('/describe/question', { reply: `${TYPED} says equipment` })
     }
 
@@ -99,6 +100,38 @@ test('nothing the visitor typed is logged, whatever happens to the description',
   assert.ok(interpreter.calls.some((call) => call.description.includes(TYPED)), 'the AI step was given the description')
   assert.deepEqual(lines.filter((line) => line.includes(TYPED)), [])
   assert.ok(lines.some((line) => line.includes('The AI step could not read your description')))
+})
+
+test('only an error made to be logged gives its message to the logs', () => {
+  assert.equal(loggable(new LoggableError('postcodes.io returned 500')), 'postcodes.io returned 500')
+
+  // Anything else could quote what the visitor typed, so only its kind is given.
+  assert.equal(loggable(new Error(DESCRIPTION)), 'an unexpected Error')
+  assert.equal(loggable(new TypeError(DESCRIPTION)), 'an unexpected TypeError')
+  assert.equal(loggable(Object.assign(new Error('failed'), { body: DESCRIPTION })), 'an unexpected Error')
+  assert.equal(loggable(DESCRIPTION), 'an unexpected error')
+  assert.equal(loggable(undefined), 'an unexpected error')
+  assert.equal(loggable(Object.assign(new Error('failed'), { name: DESCRIPTION })), 'an unexpected error')
+})
+
+test('where an error happened is logged without its message', () => {
+  assert.match(loggableWithPlace(new LoggableError('postcodes.io returned 500')), /^postcodes\.io returned 500\n {4}at .+misuse\.test\.ts/)
+
+  // A stack begins with the message, which can be made to look like part
+  // of the stack.
+  const lines = loggableWithPlace(new TypeError(`Could not read ${DESCRIPTION}\n    at ${TYPED} (bakery.js:1:1)`)).split('\n')
+
+  assert.equal(lines[0], 'an unexpected TypeError')
+  assert.ok(lines.length > 1)
+  assert.ok(lines.slice(1).every((line) => /^ {4}at /.test(line) && !line.includes(TYPED)))
+
+  // A library can change the message after the error was made.
+  const changed = new URIError('URI malformed')
+  changed.message = `Failed to decode param '${TYPED}'`
+  assert.match(loggableWithPlace(changed), /^an unexpected URIError\n {4}at /)
+
+  assert.equal(loggableWithPlace(DESCRIPTION), 'an unexpected error')
+  assert.equal(loggableWithPlace(Object.assign(new Error(DESCRIPTION), { stack: undefined })), 'an unexpected Error')
 })
 
 test('a form with too many fields is refused, and what it held is not logged', async () => {
@@ -138,28 +171,50 @@ test('a form that is far too large is refused before it is read', async () => {
   assert.equal((await form([['description', '好'.repeat(1200)]])).status, 302)
 })
 
-test('an error that is not about the request is logged without its details', async () => {
+test('an error that is not about the request is logged by its kind and where it happened', async () => {
+  let failure = new Error('failed')
   const broken = await startServer({}, {
     interpreter,
-    sessions: {
-      get: async () => undefined,
-      set: async () => { throw Object.assign(new Error('The answers could not be saved'), { body: DESCRIPTION, answers: { description: DESCRIPTION } }) },
-      check: async () => {}
-    }
+    sessions: { get: async () => undefined, set: async () => { throw failure }, check: async () => {} }
   })
-  let res: Response | undefined
-
-  try {
+  const submit = async (): Promise<{ status: number, lines: string[] }> => {
+    let res: Response | undefined
     interpreter.reply = { understood: true, reading: {} }
     const lines = await logged(async () => { res = await new Browser(broken.baseUrl).post('/describe', { description: DESCRIPTION }) })
+    return { status: res?.status ?? 0, lines }
+  }
 
-    assert.equal(res?.status, 500)
-    assert.equal(lines.length, 1)
-    assert.match(lines[0], /^Error: The answers could not be saved\n\s+at /)
-    assert.doesNotMatch(lines[0], new RegExp(TYPED))
+  try {
+    // An error that carries the request, and quotes it in its message.
+    failure = Object.assign(new RangeError(`Could not save ${DESCRIPTION}`), { body: DESCRIPTION, answers: { description: DESCRIPTION } })
+    const quoting = await submit()
+
+    assert.equal(quoting.status, 500)
+    assert.equal(quoting.lines.length, 1)
+    assert.match(quoting.lines[0], /^an unexpected RangeError\n\s+at /)
+    assert.doesNotMatch(quoting.lines[0], new RegExp(TYPED))
+
+    // An error made here to be logged keeps its message.
+    failure = new LoggableError('The answers could not be saved')
+    const written = await submit()
+
+    assert.equal(written.status, 500)
+    assert.equal(written.lines.length, 1)
+    assert.match(written.lines[0], /^The answers could not be saved\n\s+at /)
   } finally {
     broken.close()
   }
+})
+
+test('an address that cannot be decoded is refused, and is not logged', async () => {
+  let res: Response | undefined
+
+  // The error for this quotes the address.
+  const lines = await logged(async () => { res = await fetch(`${server.baseUrl}/saved-results/${TYPED}%E0%A4%A`, { redirect: 'manual' }) })
+
+  assert.equal(res?.status, 400)
+  assert.match(await res!.text(), /Sorry, there is a problem with the service/)
+  assert.deepEqual(lines, ['A request could not be read: 400 address.malformed'])
 })
 
 test('the library that calls the AI model cannot be made to log requests', async () => {

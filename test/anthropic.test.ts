@@ -5,6 +5,7 @@ import { createServices } from '../src/app'
 import { AnthropicInterpreter, DEFAULT_MODEL, type MessagesClient } from '../src/describe/anthropic'
 import { checkedAnswers, checkedInterpretation, type Conversation, type Interpretation } from '../src/describe/interpreter'
 import { MadeUpInterpreter } from '../src/describe/made-up'
+import { LoggableError } from '../src/loggable'
 import { conversationText, INSTRUCTIONS, REPLY_FORMAT } from '../src/describe/prompt'
 import { AMOUNTS, PURPOSES, TIMEFRAMES } from '../src/journey/questions'
 import { SECTORS } from '../src/journey/sectors'
@@ -212,7 +213,8 @@ test('failures are described without anything the visitor wrote', async () => {
   await assert.rejects(
     interpret(Anthropic.APIError.generate(400, { type: 'error', error: { type: 'invalid_request_error', message: echo } }, echo, headers)),
     { message: 'Anthropic\'s API returned 400 invalid_request_error (request req_123)' })
-  // While developing, the message for a request in the wrong form is shown.
+  // The test set script only sends made-up text, so it asks for the message
+  // when a request is in the wrong form. The app never does.
   await assert.rejects(
     interpret(Anthropic.APIError.generate(400, { type: 'error', error: { type: 'invalid_request_error', message: 'output_config.format.schema: not supported' } }, undefined, headers), true),
     /^Error: Anthropic's API returned 400 invalid_request_error \(request req_123\): 400 .*schema: not supported/)
@@ -226,6 +228,11 @@ test('failures are described without anything the visitor wrote', async () => {
     interpret(Anthropic.APIError.generate(401, { type: 'error', error: { type: 'authentication_error', message: 'invalid x-api-key' } }, undefined, headers)),
     /^Error: Anthropic's API returned 401 authentication_error \(request req_123\): 401 .*invalid x-api-key/)
   await assert.rejects(interpret(new TypeError(echo)), { message: 'The reply from Anthropic\'s API could not be read' })
+
+  // Every failure is one whose message was written to be logged.
+  for (const err of [new Anthropic.APIConnectionTimeoutError(), new TypeError(echo), Anthropic.APIError.generate(400, { type: 'error', error: { type: 'invalid_request_error', message: echo } }, echo, headers)]) {
+    await assert.rejects(interpret(err), (thrown: unknown) => thrown instanceof LoggableError && !thrown.message.includes(BAKERY.description))
+  }
 })
 
 // Choosing the AI step

@@ -13,6 +13,7 @@ import { fundingRoutes } from './funding/routes'
 import { fileFunding, FundingApi, type FundingSource } from './funding/source'
 import { info } from './info'
 import { journeyRoutes } from './journey/routes'
+import { loggableWithPlace } from './loggable'
 import { FakeNotify, missingNotify, NotifyApi, type Notify } from './notify'
 import { passwordProtection } from './password'
 import { PostcodesIo, type PostcodeLookup } from './postcodes'
@@ -80,7 +81,7 @@ export function createServices (config: Config): Services {
 
   if (config.anthropicApiKey) {
     interpreter = limited(
-      new AnthropicInterpreter({ apiKey: config.anthropicApiKey, model: config.anthropicModel, describeBadRequests: !config.production }),
+      new AnthropicInterpreter({ apiKey: config.anthropicApiKey, model: config.anthropicModel }),
       config.describeMaxCallsPerHour
     )
   } else if (!config.production) {
@@ -99,14 +100,18 @@ function sessionSecret (config: Config): string | undefined {
   return crypto.randomBytes(32).toString('hex')
 }
 
-// The status and kind of a request the form reader refused, such as one that
-// is too large or has too many fields. Undefined for any other error.
+// The status and kind of a request that could not be read. Undefined for any
+// other error.
 function unreadableRequest (err: unknown): { status: number, type: string } | undefined {
   const { status, type } = (err ?? {}) as { status?: unknown, type?: unknown }
+  if (typeof status !== 'number' || status < 400 || status >= 500) return undefined
 
-  return typeof status === 'number' && status >= 400 && status < 500 && typeof type === 'string' && /^[a-z.]+$/.test(type)
-    ? { status, type }
-    : undefined
+  // The form reader refused it, for example because it is too large or has
+  // too many fields.
+  if (typeof type === 'string' && /^[a-z.]+$/.test(type)) return { status, type }
+  // The address is not properly encoded, such as /saved-results/%E0%A4%A.
+  if (err instanceof URIError) return { status, type: 'address.malformed' }
+  return undefined
 }
 
 export function createApp (config: Config, services: Services = createServices(config)): Express {
@@ -197,16 +202,18 @@ export function createApp (config: Config, services: Services = createServices(c
     res.status(404).render('404')
   })
 
-  // Only the kind of error and where it happened are logged, never the
-  // error's other details, because some errors carry what the visitor sent.
-  // A form with too many fields, for example, comes with the whole request.
+  // Only the kind of error and where in the code it happened are logged,
+  // because an error can carry or quote what the visitor sent. A form with
+  // too many fields, for example, comes with the whole request, and an
+  // address that cannot be decoded is quoted in the error's message. A
+  // message is only logged if it was written to be (see src/loggable.ts).
   app.use((err: unknown, req: Request, res: Response, _next: NextFunction) => {
     const unreadable = unreadableRequest(err)
 
     if (unreadable) {
       console.warn(`A request could not be read: ${unreadable.status} ${unreadable.type}`)
     } else {
-      console.error(err instanceof Error ? err.stack ?? `${err.name}: ${err.message}` : 'Something that is not an error was thrown')
+      console.error(loggableWithPlace(err))
     }
     res.status(unreadable?.status ?? 500).render('500')
   })

@@ -1,6 +1,8 @@
 // Finds the local authority for a postcode using postcodes.io, which
 // publishes Office for National Statistics postcode data: https://postcodes.io/
 
+import { LoggableError } from './loggable'
+
 export interface Area {
   postcode: string
   localAuthority: string
@@ -52,7 +54,7 @@ export class PostcodesIo implements PostcodeLookup {
     })
 
     if (res.status === 404) return undefined
-    if (!res.ok) throw new Error(`postcodes.io returned ${res.status}`)
+    if (!res.ok) throw new LoggableError(`postcodes.io returned ${res.status}`)
 
     const { result } = await res.json() as ApiPostcode
     return {

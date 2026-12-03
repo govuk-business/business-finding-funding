@@ -1,6 +1,7 @@
 import express, { type Request, type RequestHandler, type Response, type Router } from 'express'
 import type { Answers } from '../journey/answers'
 import { DESCRIBE, nextPath, tidy } from '../journey/steps'
+import { loggable } from '../loggable'
 import { normalisePostcode, type Area, type PostcodeLookup } from '../postcodes'
 import { checkedAnswers, checkedInterpretation, usableQuestion, type Exchange, type Interpretation, type Interpreter } from './interpreter'
 
@@ -50,7 +51,9 @@ function waiting (answers: Answers): string | undefined {
 // can, and may ask a few follow-up questions. The normal question pages
 // then ask for anything still missing.
 //
-// The visitor's description and replies are never written to the logs.
+// The visitor's description and replies are never written to the logs. When
+// something fails, only a message written to be logged is used (see
+// src/loggable.ts), because any other error's message could quote them.
 export function describeRoutes ({ interpreter, postcodes, session, maxQuestions }: DescribeOptions): Router {
   const router = express.Router()
 
@@ -86,7 +89,7 @@ export function describeRoutes ({ interpreter, postcodes, session, maxQuestions 
     try {
       return await postcodes.find(normalised)
     } catch (err) {
-      console.error('A postcode the visitor wrote could not be looked up:', (err as Error).message)
+      console.error('A postcode the visitor wrote could not be looked up:', loggable(err))
       return undefined
     }
   }
@@ -119,7 +122,7 @@ export function describeRoutes ({ interpreter, postcodes, session, maxQuestions 
 
   // The normal question pages take over if the AI step fails.
   function notRead (res: Response, what: string, err: unknown, answers: Answers): void {
-    console.error(`The AI step could not read ${what}:`, (err as Error).message)
+    console.error(`The AI step could not read ${what}:`, loggable(err))
     res.status(503).render('describe/not-read', { backLink: DESCRIBE, what, next: nextPath(answers) })
   }
 

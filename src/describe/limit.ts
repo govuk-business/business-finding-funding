@@ -1,3 +1,4 @@
+import { LoggableError } from '../loggable'
 import type { Interpreter } from './interpreter'
 
 const HOUR_MS = 60 * 60 * 1000
@@ -15,7 +16,7 @@ export function limited (interpreter: Interpreter, maxPerHour: number, now: () =
     madeUp: interpreter.madeUp,
     async interpret (conversation) {
       calls = calls.filter((time) => time > now() - HOUR_MS)
-      if (calls.length >= maxPerHour) throw new Error(`The limit of ${maxPerHour} calls to the AI step in an hour has been reached`)
+      if (calls.length >= maxPerHour) throw new LoggableError(`The limit of ${maxPerHour} calls to the AI step in an hour has been reached`)
 
       calls.push(now())
       return interpreter.interpret(conversation)

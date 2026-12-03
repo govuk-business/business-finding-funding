@@ -1,6 +1,7 @@
 import type { Answers } from '../journey/answers'
 import { QUESTIONS, validate } from '../journey/questions'
 import { needsAnswer } from '../journey/steps'
+import { LoggableError } from '../loggable'
 
 // The AI step. It reads a visitor's description of their business and fills
 // in the standard answers from it. It may also word a follow-up question
@@ -60,6 +61,8 @@ export interface Conversation {
 export interface Interpreter {
   // True for the made-up version, so the page can say so.
   readonly madeUp: boolean
+  // If it fails, it should throw a LoggableError saying why. The message of
+  // any other error is not logged, because it could quote the visitor.
   interpret: (conversation: Conversation) => Promise<Interpretation>
 }
 
@@ -90,7 +93,7 @@ function isObject (value: unknown): value is Record<string, unknown> {
 // it cannot be used at all, so the normal question pages take over. A
 // reading that is missing counts as nothing read.
 export function checkedInterpretation (value: unknown): Interpretation {
-  if (!isObject(value) || typeof value.understood !== 'boolean') throw new Error('The AI step did not return a reading')
+  if (!isObject(value) || typeof value.understood !== 'boolean') throw new LoggableError('The AI step did not return a reading')
 
   return {
     understood: value.understood,
