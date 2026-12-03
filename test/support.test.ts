@@ -6,7 +6,7 @@ import { MadeUpInterpreter } from '../src/describe/made-up'
 import { INSTRUCTIONS, REPLY_FORMAT } from '../src/describe/prompt'
 import { decryptAnswers } from '../src/funding/results-link'
 import { FakeNotify } from '../src/notify'
-import { Browser, startServer, type TestServer } from './helpers'
+import { Browser, startServer, submitReply, type TestServer } from './helpers'
 
 // The page saying where to get help, shown when the AI step reports that
 // the visitor may harm themselves. The page is the service's own words.
@@ -71,7 +71,7 @@ test('the help page is shown before the next question, with the service\'s own w
     // The AI step reads the description again with each reply, so it says
     // the same again. The page is not shown a second time.
     interpreter.reply = { understood: true, reading: { ...READ, timeframe: 'less-than-1-month' }, distress: true }
-    assertRedirect(await b.post('/describe/question', { reply: 'By the end of the month' }), '/postcode')
+    assertRedirect(await submitReply(b, { reply: 'By the end of the month' }), '/postcode')
   } finally {
     Object.assign(console, original)
   }
@@ -114,7 +114,7 @@ test('someone who may be in distress is not told their text could not be underst
   interpreter.reply = { understood: true, reading: READ, nextQuestion: WHEN }
   await b.post('/describe', { description: 'I run a cafe and owe £6,000 in rent.' })
   interpreter.reply = { understood: false, reading: {}, distress: true }
-  const reply = await b.post('/describe/question', { reply: 'I can\'t go on.' })
+  const reply = await submitReply(b, { reply: 'I can\'t go on.' })
 
   assert.equal(reply.status, 200)
   assert.match(await reply.text(), /href="\/describe\/question"[^>]*>\s*Continue/)

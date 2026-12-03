@@ -124,6 +124,7 @@ The AI step words each follow-up question, and the visitor answers in their own 
 - A question is only used if it is about an answer that is still missing and is 300 characters or fewer (`usableQuestion` in `src/describe/interpreter.ts`). It is shown as plain text. If it cannot be used, the normal pages ask instead
 - At most 3 are asked. `DESCRIBE_MAX_QUESTIONS` changes this, and `0` turns them off
 - "Skip this question" ends the follow-up questions, and the normal pages ask for whatever is missing
+- Every follow-up question is at the same address, so the form says which question it showed. A reply or a skip from a page showing an earlier question, for example in another tab, is not used, and the visitor is shown the question that is waiting
 - If the AI step fails on a reply, the answers so far are kept and the normal pages take over
 
 ### The AI step

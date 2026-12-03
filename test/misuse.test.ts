@@ -7,7 +7,7 @@ import { limited } from '../src/describe/limit'
 import type { Answers } from '../src/journey/answers'
 import { loggable, loggableWithPlace, LoggableError } from '../src/loggable'
 import { FakeNotify } from '../src/notify'
-import { Browser, startServer, type TestServer } from './helpers'
+import { Browser, startServer, submitReply, type TestServer } from './helpers'
 
 // What happens when the pages for describing a business are misused: text
 // that is hostile, malformed or far too long, and attempts to run up cost.
@@ -88,9 +88,9 @@ test('nothing the visitor typed is logged, whatever happens to the description',
 
       // A reply to a follow-up question, read and then failing.
       interpreter.reply = { understood: true, reading: { sectors: ['hospitality'] } }
-      await b.post('/describe/question', { reply: `${TYPED} says equipment` })
+      await submitReply(b, { reply: `${TYPED} says equipment` })
       interpreter.reply = new LoggableError('The AI service took too long')
-      await b.post('/describe/question', { reply: `${TYPED} says equipment` })
+      await submitReply(b, { reply: `${TYPED} says equipment` })
     }
 
     // Not valid, so never sent to the AI step.
@@ -260,7 +260,7 @@ test('characters that are not typed are removed before the text is kept or sent'
   assert.equal(res.status, 302)
   assert.equal(interpreter.calls.at(-1)?.description, 'A bakery with an[31m oven � and reversed text.\nSecond line\twith a tab.')
 
-  await b.post('/describe/question', { reply: 'New\u0007 equipment⁦' })
+  await submitReply(b, { reply: 'New\u0007 equipment⁦' })
   assert.deepEqual(interpreter.calls.at(-1)?.exchanges, [{ question: 'What is the money for?', reply: 'New equipment' }])
 
   // Text that is only such characters counts as empty.
@@ -390,7 +390,7 @@ test('the limit is used with the real AI step, and a session cannot be made to s
 
   // The same reply sent many times is read at most three times, then the
   // normal pages take over.
-  for (let i = 0; i < 10; i++) await b.post('/describe/question', { reply: 'Equipment' })
+  for (let i = 0; i < 10; i++) await submitReply(b, { reply: 'Equipment' })
   assert.equal(interpreter.calls.length, calls + 4)
   assert.equal((await b.get('/describe/question')).headers.get('location'), '/postcode')
 })

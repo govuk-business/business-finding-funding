@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import express, { type Request, type RequestHandler, type Response, type Router } from 'express'
 import type { Answers } from '../journey/answers'
 import { DESCRIBE, nextPath, tidy } from '../journey/steps'
@@ -46,6 +47,15 @@ function waiting (answers: Answers): string | undefined {
   return last && last.reply === undefined ? last.question : undefined
 }
 
+// Says which follow-up question a page is showing: how many have been asked,
+// and the wording of this one. The form sends it back, so a reply typed on
+// a page showing an earlier question, for example in another tab, is not
+// read as the reply to the question that is waiting now.
+function shownAs (answers: Answers): string | undefined {
+  const question = waiting(answers)
+  return question && createHash('sha256').update(`${answers.followUps?.length ?? 0}\n${question}`).digest('hex').slice(0, 16)
+}
+
 // The pages where a visitor describes their business in their own words,
 // instead of answering each question. The AI step fills in the answers it
 // can, and may ask a few follow-up questions. The normal question pages
@@ -69,12 +79,13 @@ export function describeRoutes ({ interpreter, postcodes, session, maxQuestions 
     }
   }
 
-  function questionPage (question: string, value?: string, error?: string): object {
+  function questionPage (answers: Answers, value?: string, error?: string): object {
     return {
       backLink: DESCRIBE,
       maxLength: MAX_REPLY_LENGTH,
       madeUp: interpreter.madeUp,
-      question,
+      question: waiting(answers),
+      asked: shownAs(answers),
       value,
       error: error && { text: error, href: '#reply' }
     }
@@ -181,7 +192,7 @@ export function describeRoutes ({ interpreter, postcodes, session, maxQuestions 
     const question = waiting(answers)
 
     if (!question) return res.redirect(answers.route === 'describe' ? nextPath(answers) : DESCRIBE)
-    res.render('describe/question', questionPage(question))
+    res.render('describe/question', questionPage(answers))
   })
 
   router.post(QUESTION, async (req, res) => {
@@ -189,6 +200,10 @@ export function describeRoutes ({ interpreter, postcodes, session, maxQuestions 
     const question = waiting(answers)
 
     if (!question) return res.redirect(answers.route === 'describe' ? nextPath(answers) : DESCRIBE)
+
+    // A page showing an earlier question does not answer or skip this one.
+    // The visitor is shown the question that is waiting.
+    if (text(req, 'asked') !== shownAs(answers)) return res.redirect(QUESTION)
 
     const answered = (answers.followUps ?? []).slice(0, -1)
 
@@ -205,7 +220,7 @@ export function describeRoutes ({ interpreter, postcodes, session, maxQuestions 
     if (!reply) error = 'Enter an answer, or skip this question'
     else if (reply.length > MAX_REPLY_LENGTH) error = `Answer must be ${MAX_REPLY_LENGTH.toLocaleString('en-GB')} characters or fewer`
 
-    if (error) return res.status(400).render('describe/question', questionPage(question, reply, error))
+    if (error) return res.status(400).render('describe/question', questionPage(answers, reply, error))
 
     const followUps = [...answered, { question, reply }]
     const exchanges: Exchange[] = followUps.map((item) => ({ question: item.question, reply: item.reply ?? '' }))
@@ -221,7 +236,7 @@ export function describeRoutes ({ interpreter, postcodes, session, maxQuestions 
     if (!interpretation.understood) {
       if (interpretation.distress) return res.render('describe/support', { backLink: QUESTION, next: QUESTION, again: true })
 
-      return res.status(400).render('describe/question', questionPage(question, reply, 'We could not work out your answer. Say it another way, or skip this question'))
+      return res.status(400).render('describe/question', questionPage(answers, reply, 'We could not work out your answer. Say it another way, or skip this question'))
     }
 
     // The AI step reads everything again each time. An answer it gives this

@@ -69,6 +69,14 @@ export class Browser {
   }
 }
 
+// Submits the page for a follow-up question as a browser would. The form
+// has a hidden field saying which question the page showed.
+export async function submitReply (b: Browser, form: Record<string, string>): Promise<Response> {
+  const page = await (await b.get('/describe/question')).text()
+  const asked = / name="asked" value="([^"]*)"/.exec(page)?.[1]
+  return await b.post('/describe/question', { ...(asked !== undefined && { asked }), ...form })
+}
+
 // Answers every question for EXAMPLE BAKERY LIMITED in Manchester.
 export async function answerEverything (b: Browser, matchFunding = 'yes'): Promise<void> {
   for (const [path, form] of [

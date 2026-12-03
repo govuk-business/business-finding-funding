@@ -8,7 +8,7 @@ import { canVisit, nextPath, previousPath, tidy } from '../src/journey/steps'
 import { LoggableError } from '../src/loggable'
 import { FakeNotify } from '../src/notify'
 import type { Area } from '../src/postcodes'
-import { Browser, startServer, type TestServer } from './helpers'
+import { Browser, startServer, submitReply, type TestServer } from './helpers'
 
 const MANCHESTER: Area = { postcode: 'M60 2LA', localAuthority: 'Manchester', localAuthorityCode: 'E08000003', region: 'North West', country: 'England' }
 
@@ -456,7 +456,7 @@ test('an error that quotes what the visitor wrote is logged by its kind alone', 
     interpreter.reads({ sectors: ['hospitality'] }, { about: ['purposes'], question: 'What is the money for?' })
     await b.post('/describe', { description: BAKERY })
     interpreter.reply = quoting()
-    assert.equal((await b.post('/describe/question', { reply: 'A bigger oven' })).status, 503)
+    assert.equal((await submitReply(b, { reply: 'A bigger oven' })).status, 503)
 
     // The postcode look-up fails.
     interpreter.reads(EVERYTHING)
@@ -517,7 +517,7 @@ test('follow-up questions are asked one at a time, and the replies are read', as
   assert.match(body, /href="\/describe" class="govuk-back-link"/)
 
   interpreter.reads({ sectors: ['technology'], purposes: ['hire-staff'] }, HOW_MUCH)
-  assertRedirect(await b.post('/describe/question', { reply: 'Two more developers' }), '/describe/question')
+  assertRedirect(await submitReply(b, { reply: 'Two more developers' }), '/describe/question')
   assert.deepEqual(interpreter.calls.at(-1)?.exchanges, [{ question: SPEND.question, reply: 'Two more developers' }])
   assert.equal(interpreter.calls.at(-1)?.description, SOFTWARE)
 
@@ -527,7 +527,7 @@ test('follow-up questions are asked one at a time, and the replies are read', as
   // What is read this time replaces what was read before. A postcode in a
   // reply is looked up, and nothing more is asked once nothing is offered.
   interpreter.reads({ sectors: ['technology'], purposes: ['hire-staff', 'new-product'], amounts: ['50k-to-150k'], postcode: 'LS1 1UR' })
-  assertRedirect(await b.post('/describe/question', { reply: 'About £90,000. We are at LS1 1UR.' }), '/confirm-area')
+  assertRedirect(await submitReply(b, { reply: 'About £90,000. We are at LS1 1UR.' }), '/confirm-area')
   assert.deepEqual(interpreter.calls.at(-1)?.exchanges, [
     { question: SPEND.question, reply: 'Two more developers' },
     { question: HOW_MUCH.question, reply: 'About £90,000. We are at LS1 1UR.' }
@@ -553,7 +553,7 @@ test('a later reading replaces answers it gives, and keeps the ones it leaves ou
   // The amount is given again, the sector is left out, and whether the
   // business can cover part of the costs fails the checks.
   interpreter.reads({ purposes: ['hire-staff'], amounts: ['10k-to-25k'], matchFunding: 'perhaps', timeframe: 'no-fixed-date', postcode: 'LS1 1UR' })
-  assertRedirect(await b.post('/describe/question', { reply: 'Staff. Nearer £20,000.' }), '/confirm-area')
+  assertRedirect(await submitReply(b, { reply: 'Staff. Nearer £20,000.' }), '/confirm-area')
   assertRedirect(await b.post('/confirm-area'), '/check-answers')
 
   const body = await (await b.get('/check-answers')).text()
@@ -588,7 +588,7 @@ test('answering a normal page ends a follow-up question that is still waiting', 
   // The visitor goes to the postcode page without answering or skipping.
   assertRedirect(await b.post('/postcode', { postcode: 'M60 2LA' }), '/confirm-area')
   assertRedirect(await b.get('/describe/question'), '/confirm-area')
-  assertRedirect(await b.post('/describe/question', { reply: 'Two more developers' }), '/confirm-area')
+  assertRedirect(await submitReply(b, { reply: 'Two more developers' }), '/confirm-area')
   assert.equal(interpreter.calls.length, calls + 1)
 })
 
@@ -599,14 +599,48 @@ test('no more than 3 follow-up questions are asked', async () => {
   // The AI step keeps asking, but the fourth question is not used.
   interpreter.reads({ sectors: ['technology'] }, SPEND)
   assertRedirect(await b.post('/describe', { description: SOFTWARE }), '/describe/question')
-  assertRedirect(await b.post('/describe/question', { reply: 'One' }), '/describe/question')
-  assertRedirect(await b.post('/describe/question', { reply: 'Two' }), '/describe/question')
-  assertRedirect(await b.post('/describe/question', { reply: 'Three' }), '/postcode')
+  assertRedirect(await submitReply(b, { reply: 'One' }), '/describe/question')
+  assertRedirect(await submitReply(b, { reply: 'Two' }), '/describe/question')
+  assertRedirect(await submitReply(b, { reply: 'Three' }), '/postcode')
 
   assert.equal(interpreter.calls.length, calls + 4)
   assertRedirect(await b.get('/describe/question'), '/postcode')
-  assertRedirect(await b.post('/describe/question', { reply: 'Four' }), '/postcode')
+  assertRedirect(await submitReply(b, { reply: 'Four' }), '/postcode')
   assert.equal(interpreter.calls.length, calls + 4)
+})
+
+test('a reply from a page showing an earlier question is not read as the reply to the next one', async () => {
+  const b = browser()
+  const shown = async (): Promise<string> => / name="asked" value="([^"]*)"/.exec(await (await b.get('/describe/question')).text())?.[1] ?? ''
+
+  interpreter.reads({ sectors: ['technology'] }, SPEND)
+  assertRedirect(await b.post('/describe', { description: SOFTWARE }), '/describe/question')
+  const first = await shown()
+  assert.match(first, /^[0-9a-f]{16}$/)
+
+  // The first question is answered in one tab, so the second is now waiting.
+  interpreter.reads({ sectors: ['technology'], purposes: ['hire-staff'] }, HOW_MUCH)
+  assertRedirect(await submitReply(b, { reply: 'Two more developers' }), '/describe/question')
+  const calls = interpreter.calls.length
+  const second = await shown()
+  assert.notEqual(second, first)
+
+  // Another tab still shows the first question. Its reply and its Skip
+  // button are for that question, so they are not used. Nor is a reply that
+  // does not say which question it is for.
+  assertRedirect(await b.post('/describe/question', { asked: first, reply: 'Hiring two people' }), '/describe/question')
+  assertRedirect(await b.post('/describe/question', { asked: first, skip: 'yes' }), '/describe/question')
+  assertRedirect(await b.post('/describe/question', { reply: 'About £90,000' }), '/describe/question')
+  assert.equal(interpreter.calls.length, calls)
+  assert.match(await (await b.get('/describe/question')).text(), /Roughly how much will the new staff cost\?/)
+
+  // The same wording asked again is a different question.
+  assertRedirect(await submitReply(b, { reply: 'Not sure yet' }), '/describe/question')
+  assert.equal(interpreter.calls.length, calls + 1)
+  assert.match(await (await b.get('/describe/question')).text(), /Roughly how much will the new staff cost\?/)
+  assert.notEqual(await shown(), second)
+  assertRedirect(await b.post('/describe/question', { asked: second, reply: 'About £90,000' }), '/describe/question')
+  assert.equal(interpreter.calls.length, calls + 1)
 })
 
 test('a follow-up question that cannot be used is not asked', async () => {
@@ -634,7 +668,7 @@ test('skipping a follow-up question ends them, and the normal pages ask instead'
 
   interpreter.reads({ sectors: ['technology'] }, SPEND)
   assertRedirect(await b.post('/describe', { description: SOFTWARE }), '/describe/question')
-  assertRedirect(await b.post('/describe/question', { reply: 'Some text that is not sent', skip: 'yes' }), '/postcode')
+  assertRedirect(await submitReply(b, { reply: 'Some text that is not sent', skip: 'yes' }), '/postcode')
 
   assert.equal(interpreter.calls.length, calls + 1)
   assertRedirect(await b.get('/describe/question'), '/postcode')
@@ -653,7 +687,7 @@ test('a reply is needed, and cannot be too long', async () => {
     ['', 'Enter an answer, or skip this question'],
     ['a'.repeat(501), 'Answer must be 500 characters or fewer']
   ]) {
-    const res = await b.post('/describe/question', { reply })
+    const res = await submitReply(b, { reply })
     assert.equal(res.status, 400)
     const body = await res.text()
     assert.match(body, /<title>Error: What would you spend the money on\?/)
@@ -669,14 +703,14 @@ test('a reply that is not understood can be given again', async () => {
   await b.post('/describe', { description: SOFTWARE })
 
   interpreter.reply = { understood: false, reading: { purposes: ['equipment'] } }
-  const res = await b.post('/describe/question', { reply: 'Why do you want to know? <b>' })
+  const res = await submitReply(b, { reply: 'Why do you want to know? <b>' })
   assert.equal(res.status, 400)
   const body = await res.text()
   assert.match(body, /href="#reply">We could not work out your answer\. Say it another way, or skip this question/)
   assert.match(body, />Why do you want to know\? &lt;b&gt;<\/textarea>/)
 
   interpreter.reads({ sectors: ['technology'], purposes: ['hire-staff'] })
-  assertRedirect(await b.post('/describe/question', { reply: 'Two more developers' }), '/postcode')
+  assertRedirect(await submitReply(b, { reply: 'Two more developers' }), '/postcode')
 })
 
 test('the normal pages take over if the AI step fails on a reply, and the reply is not logged', async () => {
@@ -690,7 +724,7 @@ test('the normal pages take over if the AI step fails on a reply, and the reply 
 
   try {
     interpreter.reply = new LoggableError('The AI service took too long')
-    const res = await b.post('/describe/question', { reply: 'Two more developers' })
+    const res = await submitReply(b, { reply: 'Two more developers' })
     assert.equal(res.status, 503)
     const body = await res.text()
     assert.match(body, /<h1 class="govuk-heading-l">Sorry, we could not read your answer<\/h1>/)
@@ -711,7 +745,7 @@ test('the follow-up question page needs a question to answer', async () => {
   const b = browser()
 
   assertRedirect(await b.get('/describe/question'), '/describe')
-  assertRedirect(await b.post('/describe/question', { reply: 'An answer' }), '/describe')
+  assertRedirect(await submitReply(b, { reply: 'An answer' }), '/describe')
 
   await describeEverything(b)
   assertRedirect(await b.get('/describe/question'), '/check-answers')
@@ -723,7 +757,7 @@ test('an emailed link does not hold the replies to follow-up questions', async (
   interpreter.reads({ ...EVERYTHING, amounts: undefined }, { about: ['amounts'], question: 'Roughly how much will the new oven cost?' })
   assertRedirect(await b.post('/describe', { description: BAKERY }), '/describe/question')
   interpreter.reads(EVERYTHING)
-  assertRedirect(await b.post('/describe/question', { reply: 'About forty thousand pounds' }), '/confirm-area')
+  assertRedirect(await submitReply(b, { reply: 'About forty thousand pounds' }), '/confirm-area')
   assertRedirect(await b.post('/confirm-area'), '/check-answers')
 
   assert.equal((await b.post('/save-results', { email: 'name@example.com' })).status, 200)
@@ -748,7 +782,7 @@ test('the made-up AI step can be used from start to results, and the page says i
     assert.match(body, /In how many months do you need the funding\?/)
     assert.match(body, /This question comes from a made-up AI step/)
 
-    assertRedirect(await b.post('/describe/question', { reply: 'In about 5 months' }), '/confirm-area')
+    assertRedirect(await submitReply(b, { reply: 'In about 5 months' }), '/confirm-area')
     assertRedirect(await b.post('/confirm-area'), '/check-answers')
     assert.match(await (await b.get('/check-answers')).text(), /In 4 to 6 months/)
     assert.equal((await b.get('/results')).status, 200)
