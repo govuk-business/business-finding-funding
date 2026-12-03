@@ -76,13 +76,20 @@ export const MAX_QUESTION_LENGTH = 300
 // number such as a phone or account number, or hidden characters. One that
 // has any of these is not used, so text planted in a description cannot
 // reach the page as something to follow or as someone's details.
-const NOT_IN_A_QUESTION = /https?:|www\.|[<>@{}]|[\u0000-\u001F\u007F-\u009F\u202A-\u202E\u2066-\u2069]/i
+const NOT_IN_A_QUESTION = /https?:|www\.|\/\/|[<>@{}]|[\u0000-\u001F\u007F-\u009F\u202A-\u202E\u2066-\u2069]/i
 
-// True if the text has 8 or more digits in a row, allowing for spaces and
-// hyphens between them. Amounts of money are written with commas, and a
-// range of years such as 2027-28 is shorter.
+// A web address written without "http" or "www", such as example.com/claim
+// or 192.0.2.1. It also catches a sentence with no space after its full
+// stop, which costs one question and is the safer mistake to make. It does
+// not catch "e.g." or an amount such as £2.5m.
+const LOOKS_LIKE_AN_ADDRESS = /[\p{L}\p{N}-]\.\p{L}{2,}|\d{1,3}(\.\d{1,3}){3}/u
+
+// True if the text has 8 or more digits in a row, allowing for the spaces,
+// hyphens, full stops and brackets a phone number can be written with, such
+// as (07700) 900123. Amounts of money are written with commas, and a range
+// of years such as 2027-28 is shorter.
 function hasLongNumber (text: string): boolean {
-  return (text.match(/\d[\d\s-]*\d/g) ?? []).some((run) => run.replace(/\D/g, '').length >= 8)
+  return (text.match(/\d[\d\s().-]*\d/g) ?? []).some((run) => run.replace(/\D/g, '').length >= 8)
 }
 
 function isObject (value: unknown): value is Record<string, unknown> {
@@ -136,7 +143,7 @@ export function usableQuestion (next: unknown, answers: Answers): string | undef
   if (typeof question !== 'string' || !Array.isArray(about)) return undefined
 
   const text = question.replace(/\s+/g, ' ').trim()
-  if (text === '' || text.length > MAX_QUESTION_LENGTH || NOT_IN_A_QUESTION.test(text) || hasLongNumber(text)) return undefined
+  if (text === '' || text.length > MAX_QUESTION_LENGTH || NOT_IN_A_QUESTION.test(text) || LOOKS_LIKE_AN_ADDRESS.test(text) || hasLongNumber(text)) return undefined
 
   const missing = QUESTIONS
     .filter((item) => READ_FROM_DESCRIPTION.includes(item.answer) && needsAnswer(item.path, answers))

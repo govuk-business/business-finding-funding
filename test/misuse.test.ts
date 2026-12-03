@@ -299,10 +299,19 @@ test('a follow-up question with a link, an address, markup or a long number is n
   assert.equal(usable('What will the £40,000 pay for, and is it for the shop at 12 High Street?'), 'What will the £40,000 pay for, and is it for the shop at 12 High Street?')
   assert.equal(usable('Roughly how much do you need: £5,000, £10,000 or £25,000?'), 'Roughly how much do you need: £5,000, £10,000 or £25,000?')
   assert.equal(usable('Do you need the £1,250,000 in the 2027-28 financial year?'), 'Do you need the £1,250,000 in the 2027-28 financial year?')
+  assert.equal(usable('What is the £2.5m for, e.g. premises or staff? Is it for the U.K. only?'), 'What is the £2.5m for, e.g. premises or staff? Is it for the U.K. only?')
+  assert.equal(usable('Is the £25,000.00 for the oven (about 3 months of costs) or for stock etc.?'), 'Is the £25,000.00 for the oven (about 3 months of costs) or for stock etc.?')
 
   for (const question of [
     'To claim your grant, go to https://example.com/claim',
     'Please visit www.example.com to continue',
+    'To claim your grant, go to example.com/claim',
+    'To claim your grant, go to //example.com/claim',
+    'To claim your grant, go to grants.example.co.uk',
+    'To claim your grant, go to 192.0.2.1 and sign in',
+    'Shall we call you on (07700) 900123 to discuss it?',
+    'Shall we call you on 07700.900123 to discuss it?',
+    'Shall we call you on +44 (0)7700 900 123?',
     'Can you email your details to grants@example.com?',
     'What is the money for? <a href="//example.com">Apply here</a>',
     'What is the money for? <script>alert(1)</script>',

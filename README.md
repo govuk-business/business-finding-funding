@@ -250,7 +250,7 @@ The pages for describing a business take free text from anyone who can reach the
 - **The forms are small.** A description is 1,200 characters at most and a reply 500. A form over 20 KB, or with more than 10 fields, is refused before it is read
 - **The text is tidied** before it is kept or sent. Control characters and the hidden characters that reverse the direction of text are removed
 - **Instructions in the text have little to act on.** The AI model has no tools, sees no secrets and no other visitor's text, and can only reply in the fixed form. Every value it returns is checked
-- **The only words of the model's that reach a page are a follow-up question.** It is shown as plain text. It is not used if it has a link, an email address, markup, a long number such as a phone or account number, or hidden characters
+- **The only words of the model's that reach a page are a follow-up question.** It is shown as plain text. It is not used if it has a link or anything that looks like a web address, an email address, markup, a long number such as a phone or account number, or hidden characters. These checks cut down what planted text can do. They cannot catch every way of writing an address or a number
 - **Cost is limited.** The AI step is called at most `DESCRIBE_MAX_CALLS_PER_HOUR` times in an hour, for all visitors together. After that the normal question pages take over until calls pass out of the hour. The count is kept in the running process, so with more than one process each has its own count. Keep a spending limit on the provider's account as well
 - **In production the pages need the site password**, so a form on another site cannot use them
 
