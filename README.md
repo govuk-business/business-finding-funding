@@ -6,7 +6,7 @@ It is written in [TypeScript](https://www.typescriptlang.org/) and built with [E
 
 It asks about the visitor's company, using Companies House, the local authority area they want funding in, and what they need the funding for. It then shows funding schemes that match, which they can add to a shortlist.
 
-A second route is being tried, where the visitor describes their business in their own words and an AI step fills in the answers. It is only offered when running locally for now. See [Describing your business in your own words](#describing-your-business-in-your-own-words).
+A second route is being tried, where the visitor describes their business in their own words and an AI step fills in the answers. It is only offered when `ANTHROPIC_API_KEY` is set, or when running locally. See [Describing your business in your own words](#describing-your-business-in-your-own-words).
 
 On Heroku it reads the funding schemes from the [funding data API](https://github.com/govuk-business/business-finding-funding-api), which publishes the schemes in TPX's One Platform schema workbook. Locally, and in the tests, it uses made-up schemes from its own data file. See [Funding data](#funding-data) and [Reading the schemes from the funding data API](#reading-the-schemes-from-the-funding-data-api).
 
@@ -16,6 +16,7 @@ On Heroku it reads the funding schemes from the [funding data API](https://githu
 | ------------- | ---------------------------------------------------- |
 | `/`           | Start page                                           |
 | `/describe`   | Tell us about your business and what you need funding for. A second way in, only offered when the AI step is available. See [Describing your business in your own words](#describing-your-business-in-your-own-words) |
+| `/describe/question` | A follow-up question from the AI step, one per page. See [Describing your business in your own words](#describing-your-business-in-your-own-words) |
 | `/business-name` | What is your company called?                      |
 | `/select-business` | Choose the company from the Companies House search results |
 | `/confirm-business` | Check the company details                      |
@@ -60,8 +61,10 @@ Every response also sends an `X-Robots-Tag: noindex, nofollow` header so the sit
 | `src/journey/sectors.ts` | The sectors, and how they are suggested from SIC codes   |
 | `src/journey/routes.ts` | The Express routes for the question pages                 |
 | `src/describe/interpreter.ts` | What the AI step must do, and the checks on what it returns |
-| `src/describe/made-up.ts` | A made-up AI step that looks for key words, for running locally |
-| `src/describe/routes.ts` | The Express routes for the page where a visitor describes their business |
+| `src/describe/prompt.ts` | The instructions given to the AI model, and the form its reply must take, built from the same option lists as the question pages |
+| `src/describe/anthropic.ts` | The AI step, calling a model through Anthropic's API |
+| `src/describe/made-up.ts` | A made-up AI step that looks for key words, for running locally without a key |
+| `src/describe/routes.ts` | The Express routes for the pages where a visitor describes their business and answers follow-up questions |
 | `src/funding/schemes.ts` | The format of the funding data, and the checks run on it when the app starts |
 | `src/funding/source.ts` | Where the schemes come from: the data file, or the funding data API |
 | `src/funding/match.ts` | The rules for which schemes to show and which are most relevant |
@@ -100,9 +103,9 @@ As the service grows, keep its rules (for example, matching businesses to fundin
 
 ## Describing your business in your own words
 
-This is a proof of concept of a second route through the service. Instead of answering each question, the visitor describes their business and what they need funding for in one text box. An AI step reads the description and fills in the answers it can. The service then carries on as normal:
+This is a proof of concept of a second route through the service. Instead of answering each question, the visitor describes their business and what they need funding for in one text box. An AI step reads the description and fills in the answers it can. If something is missing, it may ask a few follow-up questions. The service then carries on as normal:
 
-- the postcode pages ask where the business is. A postcode in the description is looked up in the same way, never worked out by the AI step
+- the postcode pages ask where the business is. A postcode in the description or a reply is looked up in the same way, never worked out by the AI step
 - the normal question pages ask for anything the description did not say
 - the check answers page shows what was filled in, and the visitor can change any of it
 - the same matching rules produce the same results page
@@ -111,14 +114,48 @@ The AI step only fills in answers. It does not choose, rank or describe funding.
 
 The Companies House questions are not asked on this route, because the matching rules do not use the company record.
 
-The real AI step is not built yet. Until it is:
+### Follow-up questions
 
-- when running locally, a made-up AI step is used (`src/describe/made-up.ts`). It only looks for a few key words and figures, such as "oven" or "£40,000", so the pages can be built and tested. The page says when it is in use. It is not a guide to what the real one will understand
+The AI step words each follow-up question, and the visitor answers in their own words, one question per page. The AI step then reads the description and all the replies again.
+
+- A question is only used if it is about an answer that is still missing and is 300 characters or fewer (`usableQuestion` in `src/describe/interpreter.ts`). It is shown as plain text. If it cannot be used, the normal pages ask instead
+- At most 3 are asked. `DESCRIBE_MAX_QUESTIONS` changes this, and `0` turns them off
+- "Skip this question" ends the follow-up questions, and the normal pages ask for whatever is missing
+- If the AI step fails on a reply, the answers so far are kept and the normal pages take over
+
+### The AI step
+
+When `ANTHROPIC_API_KEY` is set, the AI step calls a model through [Anthropic's API](https://platform.claude.com/docs) (`src/describe/anthropic.ts`).
+
+- One call is made each time the visitor submits their description or a reply. Each call is complete in itself, so nothing is remembered by the API between calls
+- A call sends the instructions, today's date, the description, and any follow-up questions with their replies. Nothing else about the visitor is sent
+- The instructions and the form of the reply are in `src/describe/prompt.ts`. They are built from the same option lists as the question pages. The reply must be data in a fixed form, not prose, and every value in it is still checked before it is used
+- The model is `claude-opus-5-5`, at its lowest effort setting, unless `ANTHROPIC_MODEL` names another
+- An attempt is given 12 seconds, and one more is made if it fails. The whole call is stopped after 20 seconds, so the visitor is never left waiting longer than Heroku allows. If it still fails, the normal question pages take over
+- If Anthropic's safety checks decline a request, the API tries it once on the model Anthropic recommends for that case. If that is declined too, the normal question pages take over
+- Each call writes one line to the logs with the model, the number of tokens used and the time taken, for working out cost. Failures are logged with the API's status and request ID. When running locally, the API's own message is added if it rejects the form of a request, to help find mistakes. In production it is left out, because it might quote what was sent
+
+Without the key:
+
+- when running locally, a made-up AI step is used (`src/describe/made-up.ts`). It only looks for a few key words and figures, such as "oven" or "£40,000", and asks set follow-up questions, so the pages can be built and tested. The pages say when it is in use. It is not a guide to what the real one will understand or ask
 - in production, which includes Heroku, the route is not offered and `/describe` is not found
 
-The visitor's description is kept with their answers in Redis for 24 hours. It is never written to the logs and is not put into emailed links.
+To try the real AI step locally, give the app a key without leaving it in your shell history:
 
-Choosing "Start now", or "answer the questions instead", leaves this route and starts the questions from the beginning.
+```sh
+read -s ANTHROPIC_API_KEY && export ANTHROPIC_API_KEY
+npm run dev
+```
+
+Paste the key after the first command and press Enter. Nothing is shown as you paste. The key lasts until you close that terminal window. Do not put it in a file in this repository.
+
+The tests never call Anthropic's API. They use a stand-in for its client (`test/anthropic.test.ts`).
+
+### What happens to the visitor's words
+
+The visitor's description and replies are kept with their answers in Redis for 24 hours. They are sent to Anthropic's API to be read. They are never written to the logs and are not put into emailed links.
+
+Choosing "Start now", or "answer the questions instead", shows the first question. Entering a company name there leaves this route and starts the questions from the beginning. Until then the answers from the description are kept.
 
 ## Funding data
 
@@ -174,6 +211,9 @@ FUNDING_API_URL=http://localhost:3001 npm run dev
 | `NOTIFY_RESULTS_TEMPLATE_ID` | The ID of the Notify email template for the link. See [Emailing a link to the results](#emailing-a-link-to-the-results) |
 | `SERVICE_URL`             | The address of the site, for example `https://govuk-business-finding-funding-906e3c5bb434.herokuapp.com`, used in emailed links. Needed in production |
 | `FUNDING_API_URL`         | The address of the funding data API, for example `http://localhost:3001`. Leave out to read the schemes from `data/funding-schemes.json` |
+| `ANTHROPIC_API_KEY`       | A key for [Anthropic's API](https://platform.claude.com/docs), for the AI step that reads a visitor's description of their business. Use a key made only for this app, in a workspace with a spending limit. See [The AI step](#the-ai-step) |
+| `ANTHROPIC_MODEL`         | The model the AI step calls. Leave out for `claude-opus-5-5` |
+| `DESCRIBE_MAX_QUESTIONS`  | The most follow-up questions the AI step may ask a visitor who describes their business in their own words. Leave out for 3. `0` turns them off |
 
 On Heroku, set these under **Settings > Config Vars**.
 
@@ -185,9 +225,11 @@ When running locally, all of them are optional:
 - without `SERVICE_URL`, emailed links use the address the page was requested from
 - without `FUNDING_API_URL`, the schemes are read from `data/funding-schemes.json`
 - without `REDIS_URL`, answers are kept in the app's memory and lost when it restarts
-- the route for describing a business in your own words uses a made-up AI step. See [Describing your business in your own words](#describing-your-business-in-your-own-words)
+- without `ANTHROPIC_API_KEY`, the route for describing a business in your own words uses a made-up AI step. See [The AI step](#the-ai-step)
 
 In production, the question pages show an error page if `SESSION_SECRET`, `REDIS_URL` or `COMPANIES_HOUSE_API_KEY` is missing, and the reason is written to the logs. The start page and `/health` still work.
+
+If `ANTHROPIC_API_KEY` is missing in production, the route for describing a business in your own words is not offered. The rest of the service works as normal.
 
 If `NOTIFY_API_KEY`, `NOTIFY_RESULTS_TEMPLATE_ID` or `SERVICE_URL` is missing in production, the email page says the email could not be sent, and the reason is written to the logs.
 
@@ -195,7 +237,7 @@ The postcode lookup uses the public postcodes.io API and needs no key.
 
 ## Emailing a link to the results
 
-Visitors can ask for an email with a link back to their results and shortlist. The link holds their answers, encrypted with a key derived from `SESSION_SECRET`, so nothing extra is stored to make it work. Links stop working after 30 days, or if `SESSION_SECRET` changes. The email address is only passed to GOV.UK Notify. If the visitor described their business in their own words, the link holds the answers but not the description.
+Visitors can ask for an email with a link back to their results and shortlist. The link holds their answers, encrypted with a key derived from `SESSION_SECRET`, so nothing extra is stored to make it work. Links stop working after 30 days, or if `SESSION_SECRET` changes. The email address is only passed to GOV.UK Notify. If the visitor described their business in their own words, the link holds the answers but not the description or their replies to follow-up questions.
 
 To set it up in [GOV.UK Notify](https://www.notifications.service.gov.uk/):
 

@@ -1,28 +1,50 @@
-import express, { type Request, type RequestHandler, type Router } from 'express'
+import express, { type Request, type RequestHandler, type Response, type Router } from 'express'
 import type { Answers } from '../journey/answers'
 import { DESCRIBE, nextPath, tidy } from '../journey/steps'
 import { normalisePostcode, type Area, type PostcodeLookup } from '../postcodes'
-import { checkedAnswers, type Interpretation, type Interpreter } from './interpreter'
+import { checkedAnswers, checkedInterpretation, usableQuestion, type Exchange, type Interpretation, type Interpreter } from './interpreter'
 
 interface DescribeOptions {
   interpreter: Interpreter
   postcodes: PostcodeLookup
   session: RequestHandler
+  // The most follow-up questions to ask. 0 turns them off.
+  maxQuestions: number
 }
 
-export const MAX_DESCRIPTION_LENGTH = 1200
+const QUESTION = `${DESCRIBE}/question`
 
-// The page where a visitor describes their business in their own words,
+export const MAX_DESCRIPTION_LENGTH = 1200
+export const MAX_REPLY_LENGTH = 500
+
+// Browsers send line breaks as two characters, but count them as one.
+function text (req: Request, name: string): string {
+  const value = (req.body as Record<string, unknown> | undefined)?.[name]
+  return typeof value === 'string' ? value.replace(/\r\n/g, '\n').trim() : ''
+}
+
+function today (): string {
+  return new Date().toISOString().slice(0, 10)
+}
+
+// The follow-up question waiting for a reply, if there is one.
+function waiting (answers: Answers): string | undefined {
+  const last = answers.followUps?.at(-1)
+  return last && last.reply === undefined ? last.question : undefined
+}
+
+// The pages where a visitor describes their business in their own words,
 // instead of answering each question. The AI step fills in the answers it
-// can, and the normal question pages then ask for anything still missing.
+// can, and may ask a few follow-up questions. The normal question pages
+// then ask for anything still missing.
 //
-// The visitor's description is never written to the logs.
-export function describeRoutes ({ interpreter, postcodes, session }: DescribeOptions): Router {
+// The visitor's description and replies are never written to the logs.
+export function describeRoutes ({ interpreter, postcodes, session, maxQuestions }: DescribeOptions): Router {
   const router = express.Router()
 
   router.use(DESCRIBE, session, express.urlencoded({ extended: false }))
 
-  function page (value: string | undefined, error?: string): object {
+  function descriptionPage (value: string | undefined, error?: string): object {
     return {
       backLink: '/',
       maxLength: MAX_DESCRIPTION_LENGTH,
@@ -32,8 +54,19 @@ export function describeRoutes ({ interpreter, postcodes, session }: DescribeOpt
     }
   }
 
-  // A postcode in the description is looked up like any other. If that
-  // fails, the postcode page asks for it.
+  function questionPage (question: string, value?: string, error?: string): object {
+    return {
+      backLink: DESCRIBE,
+      maxLength: MAX_REPLY_LENGTH,
+      madeUp: interpreter.madeUp,
+      question,
+      value,
+      error: error && { text: error, href: '#reply' }
+    }
+  }
+
+  // A postcode in the description or a reply is looked up like any other.
+  // If that fails, the postcode page asks for it.
   async function findArea (postcode: unknown): Promise<Area | undefined> {
     const normalised = typeof postcode === 'string' ? normalisePostcode(postcode) : undefined
     if (!normalised) return undefined
@@ -41,48 +74,123 @@ export function describeRoutes ({ interpreter, postcodes, session }: DescribeOpt
     try {
       return await postcodes.find(normalised)
     } catch (err) {
-      console.error('The postcode in a description could not be looked up:', (err as Error).message)
+      console.error('A postcode the visitor wrote could not be looked up:', (err as Error).message)
       return undefined
     }
   }
 
+  // Saves what has been read so far, then asks the AI step's next question
+  // if it can be used and the limit has not been reached. Otherwise the
+  // normal pages ask for whatever is missing.
+  async function carryOn (req: Request, res: Response, read: Answers, interpretation: Interpretation): Promise<void> {
+    const answers = tidy(read)
+    const asked = answers.followUps ?? []
+    const question = asked.length < maxQuestions ? usableQuestion(interpretation.nextQuestion, answers) : undefined
+
+    await req.session.save(question ? { ...answers, followUps: [...asked, { question }] } : answers)
+    res.redirect(question ? QUESTION : nextPath(req.session.answers))
+  }
+
+  // The normal question pages take over if the AI step fails.
+  function notRead (res: Response, what: string, err: unknown, answers: Answers): void {
+    console.error(`The AI step could not read ${what}:`, (err as Error).message)
+    res.status(503).render('describe/not-read', { backLink: DESCRIBE, what, next: nextPath(answers) })
+  }
+
+  // Tell us about your business and what you need funding for
+
   router.get(DESCRIBE, (req, res) => {
-    res.render('describe/description', page(req.session.answers.description))
+    res.render('describe/description', descriptionPage(req.session.answers.description))
   })
 
-  router.post(DESCRIBE, async (req: Request, res) => {
-    const submitted = (req.body as Record<string, unknown> | undefined)?.description
-    // Browsers send line breaks as two characters, but count them as one.
-    const value = typeof submitted === 'string' ? submitted.replace(/\r\n/g, '\n').trim() : ''
+  router.post(DESCRIBE, async (req, res) => {
+    const value = text(req, 'description')
     let error
 
     if (!value) error = 'Enter a description of your business and what you need funding for'
     else if (value.length > MAX_DESCRIPTION_LENGTH) error = `Description must be ${MAX_DESCRIPTION_LENGTH.toLocaleString('en-GB')} characters or fewer`
 
-    if (error) return res.status(400).render('describe/description', page(value, error))
+    if (error) return res.status(400).render('describe/description', descriptionPage(value, error))
 
     let interpretation: Interpretation
 
     try {
-      interpretation = await interpreter.interpret(value, new Date().toISOString().slice(0, 10))
+      interpretation = checkedInterpretation(await interpreter.interpret({ description: value, exchanges: [], today: today() }))
     } catch (err) {
-      // The normal question pages take over. A new description means the
-      // earlier answers need giving again, as with a different company.
-      console.error('The AI step could not read a description:', (err as Error).message)
+      // A new description means the earlier answers need giving again, as
+      // with a different company.
       await req.session.save({ route: 'describe', description: value })
-      return res.status(503).render('describe/not-read', { backLink: DESCRIBE, next: nextPath(req.session.answers) })
+      return notRead(res, 'your description', err, req.session.answers)
     }
 
     if (!interpretation.understood) {
-      return res.status(400).render('describe/description', page(value, 'We could not work out what your business needs. Add more detail, such as what your business does and what the money is for'))
+      return res.status(400).render('describe/description', descriptionPage(value, 'We could not work out what your business needs. Add more detail, such as what your business does and what the money is for'))
     }
 
     const answers: Answers = { route: 'describe', description: value, ...checkedAnswers(interpretation.reading) }
     const area = await findArea(interpretation.reading.postcode)
     if (area) Object.assign(answers, { area, areaConfirmed: false })
 
-    await req.session.save(tidy(answers))
-    res.redirect(nextPath(req.session.answers))
+    await carryOn(req, res, answers, interpretation)
+  })
+
+  // A follow-up question from the AI step
+
+  router.get(QUESTION, (req, res) => {
+    const { answers } = req.session
+    const question = waiting(answers)
+
+    if (!question) return res.redirect(answers.route === 'describe' ? nextPath(answers) : DESCRIBE)
+    res.render('describe/question', questionPage(question))
+  })
+
+  router.post(QUESTION, async (req, res) => {
+    const { answers } = req.session
+    const question = waiting(answers)
+
+    if (!question) return res.redirect(answers.route === 'describe' ? nextPath(answers) : DESCRIBE)
+
+    const answered = (answers.followUps ?? []).slice(0, -1)
+
+    // Skipping a question ends the follow-up questions, because the AI step
+    // is only asked again when there is a reply to read.
+    if (text(req, 'skip')) {
+      await req.session.save({ ...answers, followUps: answered })
+      return res.redirect(nextPath(req.session.answers))
+    }
+
+    const reply = text(req, 'reply')
+    let error
+
+    if (!reply) error = 'Enter an answer, or skip this question'
+    else if (reply.length > MAX_REPLY_LENGTH) error = `Answer must be ${MAX_REPLY_LENGTH.toLocaleString('en-GB')} characters or fewer`
+
+    if (error) return res.status(400).render('describe/question', questionPage(question, reply, error))
+
+    const followUps = [...answered, { question, reply }]
+    const exchanges: Exchange[] = followUps.map((item) => ({ question: item.question, reply: item.reply ?? '' }))
+    let interpretation: Interpretation
+
+    try {
+      interpretation = checkedInterpretation(await interpreter.interpret({ description: answers.description ?? '', exchanges, today: today() }))
+    } catch (err) {
+      await req.session.save({ ...answers, followUps })
+      return notRead(res, 'your answer', err, req.session.answers)
+    }
+
+    if (!interpretation.understood) {
+      return res.status(400).render('describe/question', questionPage(question, reply, 'We could not work out your answer. Say it another way, or skip this question'))
+    }
+
+    // The AI step reads everything again each time. An answer it gives this
+    // time replaces the one it gave before. An answer it leaves out, or
+    // that fails the checks, keeps its earlier value, so a reply cannot
+    // remove something the visitor has already said.
+    const read: Answers = { ...answers, ...checkedAnswers(interpretation.reading), followUps }
+    const area = read.area ? undefined : await findArea(interpretation.reading.postcode)
+    if (area) Object.assign(read, { area, areaConfirmed: false })
+
+    await carryOn(req, res, read, interpretation)
   })
 
   return router

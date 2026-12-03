@@ -4,6 +4,7 @@ import express, { type Express, type NextFunction, type Request, type Response }
 import nunjucks from 'nunjucks'
 import { CompaniesHouseApi, FakeCompaniesHouse, missingCompaniesHouse, type CompaniesHouse } from './companies-house'
 import type { Config } from './config'
+import { AnthropicInterpreter } from './describe/anthropic'
 import type { Interpreter } from './describe/interpreter'
 import { MadeUpInterpreter } from './describe/made-up'
 import { describeRoutes } from './describe/routes'
@@ -36,9 +37,10 @@ export interface Services {
 // Uses made-up Companies House data, and does not send emails, when running
 // locally without API keys. Reads the funding schemes from the funding data
 // API when FUNDING_API_URL is set, and from the data file otherwise. Keeps
-// answers in memory when running locally without Redis. Offers the route
-// for describing a business in your own words only when running locally,
-// with a made-up AI step, until the real one is built.
+// answers in memory when running locally without Redis. Reads descriptions
+// of a business with Anthropic's API when ANTHROPIC_API_KEY is set. Without
+// it, uses a made-up AI step when running locally, and does not offer that
+// route in production.
 export function createServices (config: Config): Services {
   let companiesHouse: CompaniesHouse
 
@@ -75,8 +77,10 @@ export function createServices (config: Config): Services {
 
   let interpreter: Interpreter | undefined
 
-  if (!config.production) {
-    console.warn('Describing a business in your own words uses a made-up AI step, which only looks for key words')
+  if (config.anthropicApiKey) {
+    interpreter = new AnthropicInterpreter({ apiKey: config.anthropicApiKey, model: config.anthropicModel, describeBadRequests: !config.production })
+  } else if (!config.production) {
+    console.warn('ANTHROPIC_API_KEY is not set, so describing a business in your own words uses a made-up AI step, which only looks for key words')
     interpreter = new MadeUpInterpreter()
   }
 
@@ -156,7 +160,12 @@ export function createApp (config: Config, services: Services = createServices(c
   const answers = session({ store: services.sessions, secret, production: config.production })
   app.use(journeyRoutes({ ...services, session: answers }))
   if (services.interpreter) {
-    app.use(describeRoutes({ interpreter: services.interpreter, postcodes: services.postcodes, session: answers }))
+    app.use(describeRoutes({
+      interpreter: services.interpreter,
+      postcodes: services.postcodes,
+      session: answers,
+      maxQuestions: config.describeMaxQuestions
+    }))
   }
   app.use(fundingRoutes({
     funding: services.funding,

@@ -109,6 +109,13 @@ export function tidy (answers: Answers): Answers {
   return result
 }
 
+// True if a question applies and has not been answered, whatever comes
+// before it.
+export function needsAnswer (path: string, answers: Answers): boolean {
+  const step = STEPS.find((item) => item.path === path)
+  return step !== undefined && applies(step, answers) && !step.isAnswered(answers)
+}
+
 export function nextPath (answers: Answers): string {
   return STEPS.find((step) => applies(step, answers) && !step.isAnswered(answers))?.path ?? CHECK_ANSWERS
 }

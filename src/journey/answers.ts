@@ -1,6 +1,11 @@
 import type { Company } from '../companies-house'
 import type { Area } from '../postcodes'
 
+export interface FollowUp {
+  question: string
+  reply?: string
+}
+
 // Everything the visitor has told us so far. It is kept in Redis (see
 // src/session.ts) and in emailed links, so keep it small: store option
 // values, not their labels.
@@ -9,8 +14,12 @@ export interface Answers {
   // words. The Companies House questions are not asked on that route.
   route?: 'describe'
   // The visitor's own words. Kept with the session only, never in an emailed
-  // link (see withoutDescription).
+  // link (see withoutOwnWords).
   description?: string
+  // The follow-up questions the AI step has asked on that route, and the
+  // visitor's replies. The last one has no reply until it is answered. Also
+  // kept with the session only.
+  followUps?: FollowUp[]
   companySearch?: string
   company?: Company
   companyConfirmed?: boolean
@@ -32,8 +41,9 @@ export interface Answers {
 
 // The answers without the visitor's own words, for anything that leaves the
 // session, such as an emailed link.
-export function withoutDescription (answers: Answers): Answers {
+export function withoutOwnWords (answers: Answers): Answers {
   const result = { ...answers }
   delete result.description
+  delete result.followUps
   return result
 }
