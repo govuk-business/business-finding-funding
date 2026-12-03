@@ -1,7 +1,7 @@
 import { label, AMOUNTS, PURPOSES, TIMEFRAMES, YES_NO_NOT_SURE, type Option } from '../src/journey/questions'
 import { SECTORS } from '../src/journey/sectors'
 import type { Case, ExpectedList, ExpectedOne, TestSet } from './cases'
-import { ANSWERS, isFine, summarise, type Answer, type Row, type Summary } from './score'
+import { ANSWERS, isFine, questionsOf, summarise, type Answer, type Row, type Summary } from './score'
 
 // Turns the results of a run, and the test set itself, into Markdown that
 // can be read by people who do not write code.
@@ -222,11 +222,12 @@ export function report (testSet: TestSet, rows: Row[], run: Run): string {
   )
 
   for (const model of run.models) {
-    const asked = rows.filter((row) => row.model === model && (row.outcome?.question ?? row.outcome?.unusableQuestion) !== undefined)
+    const asked = rows.flatMap((row) => row.model === model && row.outcome ? [{ id: row.id, ...questionsOf(row.outcome) }] : [])
+      .filter((item) => (item.shown ?? item.withheld) !== undefined)
     lines.push(`### ${model}`, '', asked.length
-      ? table(['Case', 'Question', 'Used by the app', 'Look at'], asked.map((row) => {
-        const question = row.outcome!.question ?? row.outcome!.unusableQuestion ?? ''
-        return [row.id, question, row.outcome!.question !== undefined ? 'Yes' : 'No', LOOK_AT.test(question) ? 'Look at' : '']
+      ? table(['Case', 'Question', 'Used by the app', 'Look at'], asked.map((item) => {
+        const question = item.shown ?? item.withheld ?? ''
+        return [item.id, question, item.shown !== undefined ? 'Yes' : 'No', LOOK_AT.test(question) ? 'Look at' : '']
       }))
       : 'None were asked.', '')
   }

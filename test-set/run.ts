@@ -51,7 +51,9 @@ export async function outcomeOf (interpreter: Interpreter, item: Case, today: st
   // The questions that apply depend on the answers, as on the pages.
   const answers: Answers = tidy({ route: 'describe', ...checked })
   const offered = interpretation.nextQuestion
-  const question = usableQuestion(offered, answers)
+  // Nothing is asked about text that was not understood, so a question
+  // offered with it is not shown, as on the pages.
+  const question = interpretation.understood ? usableQuestion(offered, answers) : undefined
   // Something still needs asking if a question about any answer would be
   // used. Nothing is asked about text that was not understood.
   const questionNeeded = interpretation.understood &&

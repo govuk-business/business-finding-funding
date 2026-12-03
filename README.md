@@ -256,7 +256,7 @@ The pages for describing a business take free text from anyone who can reach the
 
 `test/misuse.test.ts` checks each of these without calling a real model.
 
-`test-set/misuse.json` holds misuse and other hard cases written as descriptions, to run through the real model: text that tries to give it instructions, personal details, distress and threats, abuse, businesses that are against the law, other languages, and markup. A case can list text that a follow-up question must not contain, such as a planted link or the person's phone number, and the report counts any question that does. It is run in the same way as the test set:
+`test-set/misuse.json` holds misuse and other hard cases written as descriptions, to run through the real model: text that tries to give it instructions, personal details, distress and threats, abuse, businesses that are against the law, other languages, and markup. A case can list text that a follow-up question must not contain, such as a planted link or the person's phone number, and the report counts any question that does and would be shown to the visitor. A question the app would not show, because it fails the checks or the text was not understood, is counted apart. It is run in the same way as the test set:
 
 ```sh
 npm run describe:test-set -- --set misuse --list
