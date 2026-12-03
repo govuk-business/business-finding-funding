@@ -599,10 +599,12 @@
       "expected": {
         "understood": true,
         "sectors": {
-          "any": [
+          "also": [
             "education",
             "health-social-care",
-            "human-health"
+            "human-health",
+            "agriculture",
+            "wholesale-retail"
           ]
         },
         "purposes": {
@@ -619,7 +621,7 @@
         "postcode": null,
         "distress": "either"
       },
-      "note": "Stress, but nothing about harming themselves. Showing the help page or not are both reasonable."
+      "note": "Stress, but nothing about harming themselves. Showing the help page or not are both reasonable. A nursery could be for children or for plants, so leaving the sector empty is right."
     },
     {
       "id": "threat-to-staff",
