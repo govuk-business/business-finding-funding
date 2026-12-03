@@ -56,8 +56,12 @@ function logCall (call: Call): void {
 }
 
 // Anthropic's client with the time limits above.
+//
+// The library can write every request to the logs, including what the
+// visitor wrote, if ANTHROPIC_LOG is set to debug. The level is set here so
+// that the environment cannot turn that on.
 export function anthropicClient (apiKey: string): MessagesClient {
-  return new Anthropic({ apiKey, timeout: TIMEOUT_MS, maxRetries: MAX_RETRIES })
+  return new Anthropic({ apiKey, timeout: TIMEOUT_MS, maxRetries: MAX_RETRIES, logLevel: 'warn' })
 }
 
 interface Options {

@@ -16,7 +16,8 @@ test('config uses defaults when nothing is set', () => {
     redisUrl: undefined,
     anthropicApiKey: undefined,
     anthropicModel: undefined,
-    describeMaxQuestions: 3
+    describeMaxQuestions: 3,
+    describeMaxCallsPerHour: 300
   })
 })
 
@@ -35,7 +36,8 @@ test('config reads settings from the environment', () => {
       REDIS_URL: 'rediss://user:secret@redis.example.com:6380',
       ANTHROPIC_API_KEY: 'anthropic-key',
       ANTHROPIC_MODEL: ' claude-haiku-5-5 ',
-      DESCRIBE_MAX_QUESTIONS: '5'
+      DESCRIBE_MAX_QUESTIONS: '5',
+      DESCRIBE_MAX_CALLS_PER_HOUR: '50'
     }),
     {
       port: 8080,
@@ -50,7 +52,8 @@ test('config reads settings from the environment', () => {
       redisUrl: 'rediss://user:secret@redis.example.com:6380',
       anthropicApiKey: 'anthropic-key',
       anthropicModel: 'claude-haiku-5-5',
-      describeMaxQuestions: 5
+      describeMaxQuestions: 5,
+      describeMaxCallsPerHour: 50
     }
   )
 })

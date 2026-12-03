@@ -12,9 +12,11 @@ export interface Config {
   anthropicApiKey?: string
   anthropicModel?: string
   describeMaxQuestions: number
+  describeMaxCallsPerHour: number
 }
 
 const DESCRIBE_MAX_QUESTIONS = 3
+const DESCRIBE_MAX_CALLS_PER_HOUR = 300
 
 // A whole number of 0 or more, or the default if it is missing or not one.
 function count (value: string | undefined, fallback: number): number {
@@ -46,6 +48,9 @@ export function loadConfig (env: NodeJS.ProcessEnv = process.env): Config {
     anthropicModel: env.ANTHROPIC_MODEL?.trim() || undefined,
     // The most follow-up questions the AI step may ask a visitor who has
     // described their business in their own words. 0 turns them off.
-    describeMaxQuestions: count(env.DESCRIBE_MAX_QUESTIONS, DESCRIBE_MAX_QUESTIONS)
+    describeMaxQuestions: count(env.DESCRIBE_MAX_QUESTIONS, DESCRIBE_MAX_QUESTIONS),
+    // The most calls to the AI step in an hour, for all visitors together,
+    // so that a mistake or misuse cannot run up cost.
+    describeMaxCallsPerHour: count(env.DESCRIBE_MAX_CALLS_PER_HOUR, DESCRIBE_MAX_CALLS_PER_HOUR)
   }
 }

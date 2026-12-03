@@ -17,11 +17,22 @@ const QUESTION = `${DESCRIBE}/question`
 export const MAX_DESCRIPTION_LENGTH = 1200
 export const MAX_REPLY_LENGTH = 500
 
-// Browsers send line breaks as two characters, but count them as one.
+// Characters that are not part of anything a person types: control
+// characters other than line breaks and tabs, and the hidden characters that
+// change the direction text is shown in.
+const NOT_TYPED = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F-\u009F\u202A-\u202E\u2066-\u2069]/g
+
+// What the visitor typed in a field, tidied before it is checked, kept or
+// sent to the AI step. Browsers send line breaks as two characters, but
+// count them as one.
 function text (req: Request, name: string): string {
   const value = (req.body as Record<string, unknown> | undefined)?.[name]
-  return typeof value === 'string' ? value.replace(/\r\n/g, '\n').trim() : ''
+  return typeof value === 'string' ? value.toWellFormed().replace(/\r\n/g, '\n').replace(NOT_TYPED, '').trim() : ''
 }
+
+// These forms have one or two fields and a little text, so anything much
+// bigger is refused before it is read.
+const FORM = { extended: false, limit: '20kb', parameterLimit: 10 }
 
 function today (): string {
   return new Date().toISOString().slice(0, 10)
@@ -42,7 +53,7 @@ function waiting (answers: Answers): string | undefined {
 export function describeRoutes ({ interpreter, postcodes, session, maxQuestions }: DescribeOptions): Router {
   const router = express.Router()
 
-  router.use(DESCRIBE, session, express.urlencoded({ extended: false }))
+  router.use(DESCRIBE, session, express.urlencoded(FORM))
 
   function descriptionPage (value: string | undefined, error?: string): object {
     return {

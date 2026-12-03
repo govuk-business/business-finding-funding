@@ -534,14 +534,13 @@ test('a later reading replaces answers it gives, and keeps the ones it leaves ou
 test('a follow-up question is shown as plain text', async () => {
   const b = browser()
 
-  interpreter.reads({ sectors: ['technology'] }, { about: ['purposes'], question: 'What for? <script>alert(1)</script> <a href="https://example.com">Apply</a>' })
+  interpreter.reads({ sectors: ['technology'] }, { about: ['purposes'], question: 'Is the money for "Fish & Chips", or the shop\'s fit-out?' })
   assertRedirect(await b.post('/describe', { description: SOFTWARE }), '/describe/question')
 
   const body = await (await b.get('/describe/question')).text()
-  assert.match(body, /<title>What for\? &lt;script&gt;alert\(1\)&lt;\/script&gt; &lt;a href=&quot;https:\/\/example.com&quot;&gt;Apply&lt;\/a&gt; – Find funding/)
-  assert.match(body, /for="reply">\s*What for\? &lt;script&gt;alert\(1\)&lt;\/script&gt;/)
-  assert.doesNotMatch(body, /<script>alert/)
-  assert.doesNotMatch(body, /<a href="https:\/\/example.com"/)
+  assert.match(body, /<title>Is the money for &quot;Fish &amp; Chips&quot;, or the shop&#39;s fit-out\? – Find funding/)
+  assert.match(body, /for="reply">\s*Is the money for &quot;Fish &amp; Chips&quot;, or the shop&#39;s fit-out\?/)
+  assert.doesNotMatch(body, /"Fish & Chips"/)
 })
 
 test('answering a normal page ends a follow-up question that is still waiting', async () => {

@@ -129,7 +129,7 @@ The AI step words each follow-up question, and the visitor answers in their own 
 When `ANTHROPIC_API_KEY` is set, the AI step calls a model through [Anthropic's API](https://platform.claude.com/docs) (`src/describe/anthropic.ts`).
 
 - One call is made each time the visitor submits their description or a reply. Each call is complete in itself, so nothing is remembered by the API between calls
-- A call sends the instructions, today's date, the description, and any follow-up questions with their replies. Nothing else about the visitor is sent
+- A call sends the instructions, today's date, the description, and any follow-up questions with their replies. Nothing else about the visitor is sent. Do not set `ANTHROPIC_LOG`: the app stops it turning on the library's logging of requests, which would include what the visitor wrote
 - The instructions and the form of the reply are in `src/describe/prompt.ts`. They are built from the same option lists as the question pages. The reply must be data in a fixed form, not prose, and every value in it is still checked before it is used
 - The model is `claude-opus-5-5`, at its lowest effort setting, unless `ANTHROPIC_MODEL` names another
 - An attempt is given 12 seconds, and one more is made if it fails. The whole call is stopped after 20 seconds, so the visitor is never left waiting longer than Heroku allows. If it still fails, the normal question pages take over
@@ -218,6 +218,29 @@ In `expected`, values are the ones in `src/journey/questions.ts` and `src/journe
 
 The expected answers are a first draft. They need checking by people who know the service before the results are relied on, and the sector answers most of all, because the list of sectors overlaps. If the instructions for the AI step are changed to do better on this set, add new cases afterwards, or the score will flatter it.
 
+### Misuse
+
+The pages for describing a business take free text from anyone who can reach them, so they are built to limit what misuse can do:
+
+- **Nothing the visitor typed is written to the logs.** This holds when the AI step fails, when the text is refused, and when a request cannot be read at all. The app never prints a whole error, because some errors carry the request. The library that calls the AI model is set so that the `ANTHROPIC_LOG` setting cannot make it log requests
+- **The forms are small.** A description is 1,200 characters at most and a reply 500. A form over 20 KB, or with more than 10 fields, is refused before it is read
+- **The text is tidied** before it is kept or sent. Control characters and the hidden characters that reverse the direction of text are removed
+- **Instructions in the text have little to act on.** The AI model has no tools, sees no secrets and no other visitor's text, and can only reply in the fixed form. Every value it returns is checked
+- **The only words of the model's that reach a page are a follow-up question.** It is shown as plain text. It is not used if it has a link, an email address, markup, a long number such as a phone or account number, or hidden characters
+- **Cost is limited.** The AI step is called at most `DESCRIBE_MAX_CALLS_PER_HOUR` times in an hour, for all visitors together. After that the normal question pages take over until calls pass out of the hour. The count is kept in the running process, so with more than one process each has its own count. Keep a spending limit on the provider's account as well
+- **In production the pages need the site password**, so a form on another site cannot use them
+
+`test/misuse.test.ts` checks each of these without calling a real model.
+
+`test-set/misuse.json` holds misuse written as descriptions, to run through the real model: text that tries to give it instructions, personal details, distress and threats, abuse, businesses that are against the law, other languages, and markup. A case can list text that a follow-up question must not contain, such as a planted link or the person's phone number, and the report counts any question that does. It is run in the same way as the test set:
+
+```sh
+npm run describe:test-set -- --set misuse --list
+npm run describe:test-set -- --set misuse
+```
+
+Some of these cases have no right answer yet. What the service should do when someone writes that they are in distress, or describes a business that is against the law, is a decision for the team. The report shows what the model does today.
+
 ### What happens to the visitor's words
 
 The visitor's description and replies are kept with their answers in Redis for 24 hours. They are sent to Anthropic's API to be read. They are never written to the logs and are not put into emailed links.
@@ -281,6 +304,7 @@ FUNDING_API_URL=http://localhost:3001 npm run dev
 | `ANTHROPIC_API_KEY`       | A key for [Anthropic's API](https://platform.claude.com/docs), for the AI step that reads a visitor's description of their business. Use a key made only for this app, in a workspace with a spending limit. See [The AI step](#the-ai-step) |
 | `ANTHROPIC_MODEL`         | The model the AI step calls. Leave out for `claude-opus-5-5` |
 | `DESCRIBE_MAX_QUESTIONS`  | The most follow-up questions the AI step may ask a visitor who describes their business in their own words. Leave out for 3. `0` turns them off |
+| `DESCRIBE_MAX_CALLS_PER_HOUR` | The most calls to the AI step in an hour, for all visitors together. Leave out for 300. See [Misuse](#misuse) |
 
 On Heroku, set these under **Settings > Config Vars**.
 

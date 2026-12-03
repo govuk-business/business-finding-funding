@@ -6,6 +6,7 @@ import { CompaniesHouseApi, FakeCompaniesHouse, missingCompaniesHouse, type Comp
 import type { Config } from './config'
 import { AnthropicInterpreter } from './describe/anthropic'
 import type { Interpreter } from './describe/interpreter'
+import { limited } from './describe/limit'
 import { MadeUpInterpreter } from './describe/made-up'
 import { describeRoutes } from './describe/routes'
 import { fundingRoutes } from './funding/routes'
@@ -78,7 +79,10 @@ export function createServices (config: Config): Services {
   let interpreter: Interpreter | undefined
 
   if (config.anthropicApiKey) {
-    interpreter = new AnthropicInterpreter({ apiKey: config.anthropicApiKey, model: config.anthropicModel, describeBadRequests: !config.production })
+    interpreter = limited(
+      new AnthropicInterpreter({ apiKey: config.anthropicApiKey, model: config.anthropicModel, describeBadRequests: !config.production }),
+      config.describeMaxCallsPerHour
+    )
   } else if (!config.production) {
     console.warn('ANTHROPIC_API_KEY is not set, so describing a business in your own words uses a made-up AI step, which only looks for key words')
     interpreter = new MadeUpInterpreter()
@@ -93,6 +97,16 @@ function sessionSecret (config: Config): string | undefined {
   if (config.sessionSecret || config.production) return config.sessionSecret
   console.warn('SESSION_SECRET is not set, so answers will be lost when the app restarts')
   return crypto.randomBytes(32).toString('hex')
+}
+
+// The status and kind of a request the form reader refused, such as one that
+// is too large or has too many fields. Undefined for any other error.
+function unreadableRequest (err: unknown): { status: number, type: string } | undefined {
+  const { status, type } = (err ?? {}) as { status?: unknown, type?: unknown }
+
+  return typeof status === 'number' && status >= 400 && status < 500 && typeof type === 'string' && /^[a-z.]+$/.test(type)
+    ? { status, type }
+    : undefined
 }
 
 export function createApp (config: Config, services: Services = createServices(config)): Express {
@@ -183,9 +197,18 @@ export function createApp (config: Config, services: Services = createServices(c
     res.status(404).render('404')
   })
 
+  // Only the kind of error and where it happened are logged, never the
+  // error's other details, because some errors carry what the visitor sent.
+  // A form with too many fields, for example, comes with the whole request.
   app.use((err: unknown, req: Request, res: Response, _next: NextFunction) => {
-    console.error(err)
-    res.status(500).render('500')
+    const unreadable = unreadableRequest(err)
+
+    if (unreadable) {
+      console.warn(`A request could not be read: ${unreadable.status} ${unreadable.type}`)
+    } else {
+      console.error(err instanceof Error ? err.stack ?? `${err.name}: ${err.message}` : 'Something that is not an error was thrown')
+    }
+    res.status(unreadable?.status ?? 500).render('500')
   })
 
   return app

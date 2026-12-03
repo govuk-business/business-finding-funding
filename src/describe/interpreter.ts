@@ -65,6 +65,19 @@ const READ_FROM_DESCRIPTION = ['sectors', 'purposes', 'amounts', 'timeframe', 'm
 
 export const MAX_QUESTION_LENGTH = 300
 
+// A follow-up question never needs a link, an email address, markup, a long
+// number such as a phone or account number, or hidden characters. One that
+// has any of these is not used, so text planted in a description cannot
+// reach the page as something to follow or as someone's details.
+const NOT_IN_A_QUESTION = /https?:|www\.|[<>@{}]|[\u0000-\u001F\u007F-\u009F\u202A-\u202E\u2066-\u2069]/i
+
+// True if the text has 8 or more digits in a row, allowing for spaces and
+// hyphens between them. Amounts of money are written with commas, and a
+// range of years such as 2027-28 is shorter.
+function hasLongNumber (text: string): boolean {
+  return (text.match(/\d[\d\s-]*\d/g) ?? []).some((run) => run.replace(/\D/g, '').length >= 8)
+}
+
 function isObject (value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null
 }
@@ -105,8 +118,9 @@ export function checkedAnswers (reading: Reading): Partial<Answers> {
 }
 
 // Returns the wording of a follow-up question if it can be used, as one line
-// of plain text. It must be short, and about an answer that applies and is
-// still missing, so the AI step cannot ask about anything else.
+// of plain text. It must be short, hold nothing a question never needs, and
+// be about an answer that applies and is still missing, so the AI step
+// cannot ask about anything else.
 export function usableQuestion (next: unknown, answers: Answers): string | undefined {
   if (!isObject(next)) return undefined
 
@@ -114,7 +128,7 @@ export function usableQuestion (next: unknown, answers: Answers): string | undef
   if (typeof question !== 'string' || !Array.isArray(about)) return undefined
 
   const text = question.replace(/\s+/g, ' ').trim()
-  if (text === '' || text.length > MAX_QUESTION_LENGTH) return undefined
+  if (text === '' || text.length > MAX_QUESTION_LENGTH || NOT_IN_A_QUESTION.test(text) || hasLongNumber(text)) return undefined
 
   const missing = QUESTIONS
     .filter((item) => READ_FROM_DESCRIPTION.includes(item.answer) && needsAnswer(item.path, answers))

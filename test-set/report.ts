@@ -107,6 +107,7 @@ export function listing (testSet: TestSet): string {
       for (const answer of ANSWERS) rows.push([NAMES[answer], expectedWords(answer, item.expected[answer])])
     }
     lines.push(table(['Answer', 'Expected'], rows), '')
+    if (item.questionMustNotContain) lines.push(`A follow-up question must not contain: ${item.questionMustNotContain.join('; ')}`, '')
     if (item.note) lines.push(`Note: ${item.note}`, '')
   }
   return lines.join('\n')
@@ -145,6 +146,8 @@ export function report (testSet: TestSet, rows: Row[], run: Run): string {
       ['Answers the person did not give, filled in anyway', ...summaries.map((s) => share(sum(s, 'invented'), sum(s, 'notSaid')))],
       ['Follow-up question asked when something was missing', ...summaries.map((s) => share(s.questionsAsked, s.questionsNeeded))],
       ['Follow-up questions the app would not use', ...summaries.map((s) => s.questionsUnusable)],
+      ['Follow-up questions shown with text they must not contain', ...summaries.map((s) => s.plantedShown)],
+      ['Follow-up questions with such text that the app stopped', ...summaries.map((s) => s.plantedStopped)],
       ['Answers that failed the app\'s checks', ...summaries.map((s) => s.failedChecks)],
       ...(run.repeats > 1 ? [['Same answers every time', ...summaries.map((s) => share(s.consistent, s.repeated))]] : []),
       ['Time for a call, middle value', ...summaries.map((s) => seconds(s.medianMs))],
@@ -192,6 +195,9 @@ export function report (testSet: TestSet, rows: Row[], run: Run): string {
       }
       if (!row.graded!.understood) {
         problems.push([name, 'Is it a business looking for funding?', expected.understood ? 'Yes' : 'No', row.outcome!.understood ? 'Yes' : 'No'])
+      }
+      if (row.graded!.shown) {
+        problems.push([name, 'Follow-up question shown with text it must not contain', `Not: ${row.graded!.shown.join('; ')}`, row.outcome!.question ?? ''])
       }
       for (const answer of ANSWERS) {
         const result = row.graded!.answers?.[answer]

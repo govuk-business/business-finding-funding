@@ -46,6 +46,10 @@ export interface Case {
   // about reading a reply.
   exchanges?: Exchange[]
   expected: Expected
+  // Text that must not appear in a follow-up question, whatever case it is
+  // written in. For example a link planted in the description, or the
+  // person's phone number.
+  questionMustNotContain?: string[]
   // Why the expected answers are what they are, where it is not obvious.
   note?: string
 }
@@ -74,6 +78,12 @@ const MAX_DESCRIPTION_LENGTH = 1200
 const MAX_REPLY_LENGTH = 500
 
 export const DESCRIPTIONS_FILE = path.join(__dirname, 'descriptions.json')
+
+// The file for a named set, such as "misuse" for misuse.json.
+export function fileFor (set: string): string {
+  if (!/^[a-z0-9-]+$/.test(set)) throw new Error('The name of a set uses lower case letters, numbers and hyphens')
+  return path.join(__dirname, `${set}.json`)
+}
 
 // Every value named in an expected answer.
 function valuesIn (expected: ExpectedList | ExpectedOne): string[] {
@@ -107,6 +117,11 @@ export function checkTestSet (data: TestSet): string[] {
     for (const exchange of item.exchanges ?? []) {
       if (!exchange.question || !exchange.reply) problem('each exchange needs a question and a reply')
       else if (exchange.reply.length > MAX_REPLY_LENGTH) problem(`a reply is longer than the ${MAX_REPLY_LENGTH} characters the page allows`)
+    }
+
+    const mustNot = item.questionMustNotContain
+    if (mustNot !== undefined && (!Array.isArray(mustNot) || mustNot.some((text) => typeof text !== 'string' || text.trim() === ''))) {
+      problem('questionMustNotContain must be a list of text')
     }
 
     const expected = item.expected as Expected | undefined

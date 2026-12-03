@@ -236,10 +236,10 @@ test('Anthropic\'s API is used when there is a key, and the route is not offered
 
   try {
     const services = (env: { production: boolean, anthropicApiKey?: string }): ReturnType<typeof createServices> =>
-      createServices({ port: 0, describeMaxQuestions: 3, ...env })
+      createServices({ port: 0, describeMaxQuestions: 3, describeMaxCallsPerHour: 300, ...env })
 
-    assert.ok(services({ production: false, anthropicApiKey: 'a-key' }).interpreter instanceof AnthropicInterpreter)
-    assert.ok(services({ production: true, anthropicApiKey: 'a-key' }).interpreter instanceof AnthropicInterpreter)
+    assert.equal(services({ production: false, anthropicApiKey: 'a-key' }).interpreter?.madeUp, false)
+    assert.equal(services({ production: true, anthropicApiKey: 'a-key' }).interpreter?.madeUp, false)
     assert.ok(services({ production: false }).interpreter instanceof MadeUpInterpreter)
     assert.equal(services({ production: true }).interpreter, undefined)
   } finally {

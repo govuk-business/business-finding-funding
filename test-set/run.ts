@@ -6,7 +6,7 @@ import { checkedAnswers, checkedInterpretation, usableQuestion, type Interpreter
 import { MadeUpInterpreter } from '../src/describe/made-up'
 import type { Answers } from '../src/journey/answers'
 import { tidy } from '../src/journey/steps'
-import { DESCRIPTIONS_FILE, loadTestSet, type Case, type TestSet } from './cases'
+import { DESCRIPTIONS_FILE, fileFor, loadTestSet, type Case, type TestSet } from './cases'
 import { listing, report } from './report'
 import { grade, regrade, type Outcome, type Row } from './score'
 
@@ -19,6 +19,7 @@ import { grade, regrade, type Outcome, type Row } from './score'
 
 const HELP = `Usage: npm run describe:test-set -- [options]
 
+  --set misuse     The set to run: misuse.json. Leave out for descriptions.json
   --model a,b      The models to compare. Leave out for ${DEFAULT_MODEL}
   --repeat 3       Run each description this many times, to see how much the answers vary
   --only id,id     Run only these cases
@@ -83,7 +84,7 @@ export async function runCases (model: string, make: MakeInterpreter, testSet: T
 
       try {
         row.outcome = await outcomeOf(make((call) => { row.call = call }), item, testSet.today)
-        row.graded = grade(item.expected, row.outcome)
+        row.graded = grade(item.expected, row.outcome, item.questionMustNotContain)
       } catch (err) {
         row.error = (err as Error).message
       }
@@ -99,6 +100,7 @@ export async function runCases (model: string, make: MakeInterpreter, testSet: T
 async function main (): Promise<void> {
   const { values } = parseArgs({
     options: {
+      set: { type: 'string' },
       model: { type: 'string' },
       repeat: { type: 'string', default: '1' },
       only: { type: 'string' },
@@ -114,7 +116,8 @@ async function main (): Promise<void> {
 
   if (values.help) return console.log(HELP)
 
-  const testSet = loadTestSet()
+  const file = values.set ? fileFor(values.set) : DESCRIPTIONS_FILE
+  const testSet = loadTestSet(file)
   if (values.list) return console.log(listing(testSet))
 
   if (values.rescore) {
@@ -122,7 +125,7 @@ async function main (): Promise<void> {
     const rows = regrade(saved, testSet.cases)
     const models = [...new Set(rows.map((row) => row.model))]
     const repeats = Math.max(...rows.map((row) => row.repeat)) + 1
-    const text = report(testSet, rows, { models, repeats, when: fs.statSync(path.join(values.rescore, 'results.jsonl')).mtime, source: path.basename(DESCRIPTIONS_FILE) })
+    const text = report(testSet, rows, { models, repeats, when: fs.statSync(path.join(values.rescore, 'results.jsonl')).mtime, source: path.basename(file) })
 
     fs.writeFileSync(path.join(values.rescore, 'report-rescored.md'), text)
     console.log(`\n${text.split('\n## Each kind of answer')[0].trim()}\n`)
@@ -162,7 +165,7 @@ async function main (): Promise<void> {
 
   const started = new Date()
   const folder = path.join(values.out ?? path.join(__dirname, 'results'), started.toISOString().replace(/[:.]/g, '-').slice(0, 19))
-  const text = report(testSet, rows, { models, repeats, when: started, source: path.basename(DESCRIPTIONS_FILE) })
+  const text = report(testSet, rows, { models, repeats, when: started, source: path.basename(file) })
 
   fs.mkdirSync(folder, { recursive: true })
   fs.writeFileSync(path.join(folder, 'results.jsonl'), rows.map((row) => JSON.stringify(row)).join('\n') + '\n')

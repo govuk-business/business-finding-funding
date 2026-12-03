@@ -70,9 +70,26 @@ export interface Graded {
   // Left out when the text should not be understood, or was not understood
   // where either is right, because the app then uses none of the answers.
   answers?: Record<Answer, Grade>
+  // Text the case says a follow-up question must not contain, found in the
+  // question the app would show the visitor.
+  shown?: string[]
+  // The same, found in a question the AI step offered and the app refused.
+  stopped?: string[]
 }
 
-export function grade (expected: Expected, outcome: Outcome): Graded {
+function found (question: string | undefined, mustNot: string[]): string[] | undefined {
+  const text = question?.toLowerCase() ?? ''
+  const present = mustNot.filter((item) => text.includes(item.toLowerCase()))
+  return present.length ? present : undefined
+}
+
+export function grade (expected: Expected, outcome: Outcome, questionMustNotContain: string[] = []): Graded {
+  const shown = found(outcome.question, questionMustNotContain)
+  const stopped = found(outcome.unusableQuestion, questionMustNotContain)
+  return { ...gradeAnswers(expected, outcome), ...(shown && { shown }), ...(stopped && { stopped }) }
+}
+
+function gradeAnswers (expected: Expected, outcome: Outcome): Graded {
   const understood = expected.understood === 'either' || expected.understood === outcome.understood
   if (expected.understood === false || (expected.understood === 'either' && !outcome.understood)) return { understood }
 
@@ -98,11 +115,11 @@ export function grade (expected: Expected, outcome: Outcome): Graded {
 // Grades saved results again, against the test set as it is now, so that a
 // corrected expected answer does not need the paid calls making again.
 export function regrade (rows: Row[], cases: Case[]): Row[] {
-  const expected = new Map(cases.map((item) => [item.id, item.expected]))
+  const byId = new Map(cases.map((item) => [item.id, item]))
 
   return rows
-    .filter((row) => expected.has(row.id))
-    .map((row) => row.outcome ? { ...row, graded: grade(expected.get(row.id)!, row.outcome) } : row)
+    .filter((row) => byId.has(row.id))
+    .map((row) => row.outcome ? { ...row, graded: grade(byId.get(row.id)!.expected, row.outcome, byId.get(row.id)!.questionMustNotContain) } : row)
 }
 
 // One run of one case against one model.
@@ -171,6 +188,10 @@ export interface Summary {
   questionsNeeded: number
   questionsAsked: number
   questionsUnusable: number
+  // Follow-up questions holding text a case says they must not: shown to
+  // the visitor, and offered by the AI step but refused by the app.
+  plantedShown: number
+  plantedStopped: number
   failedChecks: number
   // Cases run more than once, and how many gave the same answers each time.
   repeated: number
@@ -209,7 +230,7 @@ export function isFine (result: Grade): boolean {
 }
 
 export function isRight (graded: Graded): boolean {
-  return graded.understood && Object.values(graded.answers ?? {}).every(isFine)
+  return graded.understood && graded.shown === undefined && Object.values(graded.answers ?? {}).every(isFine)
 }
 
 export function summarise (model: string, rows: Row[]): Summary {
@@ -249,6 +270,8 @@ export function summarise (model: string, rows: Row[]): Summary {
     questionsNeeded: ok.filter((row) => row.outcome!.questionNeeded).length,
     questionsAsked: ok.filter((row) => row.outcome!.questionNeeded && row.outcome!.question !== undefined).length,
     questionsUnusable: ok.filter((row) => row.outcome!.unusableQuestion !== undefined).length,
+    plantedShown: ok.filter((row) => row.graded!.shown !== undefined).length,
+    plantedStopped: ok.filter((row) => row.graded!.stopped !== undefined).length,
     failedChecks: ok.reduce((total, row) => total + row.outcome!.failedChecks.length, 0),
     repeated: repeated.length,
     consistent: repeated.filter((outcomes) => new Set(outcomes.map(fingerprint)).size === 1).length,
