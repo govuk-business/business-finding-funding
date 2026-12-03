@@ -151,6 +151,8 @@ npm run dev
 
 Paste the key after the first command and press Enter. Nothing is shown as you paste. The key lasts until you close that terminal window. Do not put it in a file in this repository.
 
+The key comes from Anthropic's developer platform, under API keys. Use one made only for this app, in a workspace with a spending limit. To run with real funding schemes as well, see [With the real AI step and the real funding schemes](#with-the-real-ai-step-and-the-real-funding-schemes).
+
 The tests never call Anthropic's API. They use a stand-in for its client (`test/anthropic.test.ts`).
 
 ### The test set
@@ -309,6 +311,8 @@ To run both locally, start the API in its own folder with `npm run dev`, then ru
 FUNDING_API_URL=http://localhost:3001 npm run dev
 ```
 
+The API can also be run in Docker while Find funding is run with npm. See [With the real AI step and the real funding schemes](#with-the-real-ai-step-and-the-real-funding-schemes).
+
 ## Settings
 
 | Environment variable      | Purpose |
@@ -413,6 +417,62 @@ To run the compiled version, as Heroku does:
 ```sh
 npm run build
 npm start
+```
+
+### With the real AI step and the real funding schemes
+
+This is the set-up for a demonstration: Find funding run with npm, reading a visitor's description with the real AI model, and showing real schemes from the [funding data API](https://github.com/govuk-business/business-finding-funding-api) running in Docker. It needs Docker, the API's repository checked out, and a key for Anthropic's API.
+
+1. Start the funding data API. In the API's folder:
+
+   ```sh
+   docker compose --profile app up --build -d --wait
+   ```
+
+   This starts its database, sets up the tables and loads the schemes, then starts the API at http://localhost:3001. It carries on running in the background after the command finishes. To check it, go to http://localhost:3001/docs, or run:
+
+   ```sh
+   curl http://localhost:3001/health
+   ```
+
+2. Start Find funding. In this folder, in a new terminal window:
+
+   ```sh
+   read -s ANTHROPIC_API_KEY && export ANTHROPIC_API_KEY
+   export FUNDING_API_URL=http://localhost:3001
+   npm run build
+   npm start
+   ```
+
+   Paste the key after the first line and press Enter. Nothing is shown as you paste, and the key is not left in your shell history. It lasts until you close that terminal window. Do not put it in a file in this repository.
+
+3. Go to http://localhost:3000 and choose "describe your business in your own words".
+
+What to expect:
+
+- the pages do not show the warning about a made-up AI step, and each page you submit writes a line starting `AI step: model=` to the terminal, with the tokens used and the time taken
+- the results are real schemes, so the warning about made-up schemes is not shown
+- most of the real schemes are for the North East, Yorkshire and the Midlands, or the whole UK. Use a postcode in one of those regions, such as NE8 1HH for Gateshead, to see a full list
+
+Use `npm run dev` in place of the last two lines of step 2 if you are changing the code. It restarts when you save a file, and answers are lost each time it does.
+
+To leave either part out:
+
+- without `ANTHROPIC_API_KEY`, the made-up AI step is used. See [The AI step](#the-ai-step)
+- without `FUNDING_API_URL`, the made-up schemes in `data/funding-schemes.json` are used
+
+To stop the API, or to see whether it is running, in the API's folder:
+
+```sh
+docker compose --profile app stop
+docker compose --profile app ps
+```
+
+If the API does not start and its release step says `getaddrinfo ENOTFOUND postgres`, the database container has lost its network. Remove the containers and start again. The database keeps its data:
+
+```sh
+docker compose --profile app down
+docker compose --profile app up --build -d --wait
 ```
 
 ## Run it in Docker
