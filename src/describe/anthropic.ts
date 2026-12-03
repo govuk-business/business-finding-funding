@@ -51,9 +51,12 @@ export interface Call {
   ms: number
 }
 
-// Writes what a call used to the logs, for working out cost.
+// Writes what a call used to the logs, for working out cost. The
+// instructions are kept by the API for reuse. Tokens written to that store
+// and tokens read back from it are charged at different rates from ordinary
+// input, so each is logged.
 function logCall (call: Call): void {
-  console.log(`AI step: model=${call.model} stop=${call.stopReason} input=${call.inputTokens} cached=${call.cacheReadTokens} output=${call.outputTokens} ms=${call.ms}`)
+  console.log(`AI step: model=${call.model} stop=${call.stopReason} input=${call.inputTokens} cache_write=${call.cacheWriteTokens} cache_read=${call.cacheReadTokens} output=${call.outputTokens} ms=${call.ms}`)
 }
 
 // Anthropic's client with the time limits above.

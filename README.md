@@ -137,7 +137,7 @@ When `ANTHROPIC_API_KEY` is set, the AI step calls a model through [Anthropic's 
 - The model is `claude-opus-5-5`, at its lowest effort setting, unless `ANTHROPIC_MODEL` names another
 - An attempt is given 12 seconds, and one more is made if it fails. The whole call is stopped after 20 seconds, so the visitor is never left waiting longer than Heroku allows. If it still fails, the normal question pages take over
 - If Anthropic's safety checks decline a request, the API tries it once on the model Anthropic recommends for that case. If that is declined too, the normal question pages take over
-- Each call writes one line to the logs with the model, the number of tokens used and the time taken, for working out cost. Failures are logged with the API's status and request ID. The reason the API gives for rejecting the form of a request is left out, because it might quote what was sent. The test set script shows it, to help find mistakes
+- Each call writes one line to the logs with the model, the number of tokens used and the time taken, for working out cost. Tokens written to the API's store of the instructions (`cache_write`) and tokens read back from it (`cache_read`) are counted apart from ordinary input, because each is charged at a different rate. Failures are logged with the API's status and request ID. The reason the API gives for rejecting the form of a request is left out, because it might quote what was sent. The test set script shows it, to help find mistakes
 
 Without the key:
 

@@ -175,7 +175,13 @@ test('the reply is turned into a reading that passes the app\'s checks', async (
 
   // What the call used is logged, without anything the visitor wrote.
   assert.equal(lines.length, 1)
-  assert.match(lines[0], /^AI step: model=claude-opus-5-5 stop=end_turn input=1500 cached=1400 output=220 ms=\d+$/)
+  assert.match(lines[0], /^AI step: model=claude-opus-5-5 stop=end_turn input=1500 cache_write=0 cache_read=1400 output=220 ms=\d+$/)
+
+  // The first call for a while stores the instructions, which costs more.
+  const usage = { input_tokens: 100, output_tokens: 220, cache_read_input_tokens: 0, cache_creation_input_tokens: 1400 } as unknown as Message['usage']
+  const first = new AnthropicInterpreter({ apiKey: 'a-key', client: fakeClient(message(JSON.stringify(READ), { usage })) })
+
+  assert.match((await logged(() => first.interpret(BAKERY)))[0], /^AI step: model=claude-opus-5-5 stop=end_turn input=100 cache_write=1400 cache_read=0 output=220 ms=\d+$/)
 })
 
 test('a reply that is declined, cut short or not in the right form is an error', async () => {
