@@ -337,3 +337,17 @@ test('the listing shows every case with its expected answers in words', () => {
   assert.match(text, /\| Is it a business looking for funding\? \| Either is right \|/)
   assert.match(text, /Follow-up question asked: Roughly how much will the CNC router cost\?/)
 })
+
+test('a backslash in a table cell cannot undo the escaping of a bar', async () => {
+  const small: TestSet = { today: '2026-12-02', cases: [BAKERY] }
+  const rows = await runCases('claude-opus-5-5', fixed({
+    understood: true,
+    reading: { sectors: ['hospitality'], purposes: ['equipment'], amounts: ['25k-to-50k'], matchFunding: 'yes' },
+    nextQuestion: { about: ['timeframe'], question: 'When \\| by C:\\ovens\\' }
+  }), small, small.cases, 1, 1)
+
+  const text = report(small, rows, { models: ['claude-opus-5-5'], repeats: 1, when: new Date('2026-12-03T09:00:00Z'), source: 'descriptions.json' })
+
+  // The question is: When \| by C:\ovens\
+  assert.ok(text.includes('| bakery | When \\\\\\| by C:\\\\ovens\\\\ | Yes |  |'))
+})

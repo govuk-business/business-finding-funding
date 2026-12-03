@@ -25,8 +25,15 @@ const OPTIONS: Partial<Record<Answer, Option[]>> = {
   equity: YES_NO_NOT_SURE
 }
 
+// A cell is text from a case or from the AI model, so anything that would
+// change the table is escaped: a backslash first, then a bar, so that a
+// backslash before a bar cannot undo the escaping of the bar.
+function cell (value: string | number): string {
+  return String(value).replace(/\\/g, '\\\\').replace(/\|/g, '\\|').replace(/\n/g, ' ')
+}
+
 function table (headings: string[], rows: Array<Array<string | number>>): string {
-  const line = (cells: Array<string | number>): string => `| ${cells.map((cell) => String(cell).replace(/\|/g, '\\|').replace(/\n/g, ' ')).join(' | ')} |`
+  const line = (cells: Array<string | number>): string => `| ${cells.map(cell).join(' | ')} |`
   return [line(headings), line(headings.map(() => '---')), ...rows.map(line)].join('\n')
 }
 
