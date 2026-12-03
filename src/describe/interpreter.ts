@@ -36,6 +36,10 @@ export interface Interpretation {
   reading: Reading
   // Left out if nothing is missing. Checked before it is used.
   nextQuestion?: NextQuestion
+  // True if the visitor's words suggest they may harm themselves or are
+  // thinking of ending their life. The service then shows its own page
+  // saying where to get help. The AI step does not write that advice.
+  distress?: boolean
 }
 
 // A follow-up question that has been asked, and the visitor's reply.
@@ -91,7 +95,8 @@ export function checkedInterpretation (value: unknown): Interpretation {
   return {
     understood: value.understood,
     reading: isObject(value.reading) ? value.reading : {},
-    ...(isObject(value.nextQuestion) && { nextQuestion: value.nextQuestion as unknown as NextQuestion })
+    ...(isObject(value.nextQuestion) && { nextQuestion: value.nextQuestion as unknown as NextQuestion }),
+    ...(value.distress === true && { distress: true })
   }
 }
 

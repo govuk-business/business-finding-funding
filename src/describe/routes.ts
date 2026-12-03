@@ -13,6 +13,7 @@ interface DescribeOptions {
 }
 
 const QUESTION = `${DESCRIBE}/question`
+const SUPPORT = `${DESCRIBE}/support`
 
 export const MAX_DESCRIPTION_LENGTH = 1200
 export const MAX_REPLY_LENGTH = 500
@@ -93,13 +94,27 @@ export function describeRoutes ({ interpreter, postcodes, session, maxQuestions 
   // Saves what has been read so far, then asks the AI step's next question
   // if it can be used and the limit has not been reached. Otherwise the
   // normal pages ask for whatever is missing.
+  //
+  // If the visitor may be in distress, the page saying where to get help is
+  // shown first, once for each description.
   async function carryOn (req: Request, res: Response, read: Answers, interpretation: Interpretation): Promise<void> {
     const answers = tidy(read)
     const asked = answers.followUps ?? []
     const question = asked.length < maxQuestions ? usableQuestion(interpretation.nextQuestion, answers) : undefined
+    const support = interpretation.distress === true && answers.supportShown !== true
 
-    await req.session.save(question ? { ...answers, followUps: [...asked, { question }] } : answers)
-    res.redirect(question ? QUESTION : nextPath(req.session.answers))
+    await req.session.save({
+      ...answers,
+      ...(question && { followUps: [...asked, { question }] }),
+      ...(support && { supportShown: true })
+    })
+    res.redirect(support ? SUPPORT : afterSupport(req.session.answers))
+  }
+
+  // Where the visitor goes on to: a follow-up question that is waiting, or
+  // the first normal page that still needs an answer.
+  function afterSupport (answers: Answers): string {
+    return waiting(answers) ? QUESTION : nextPath(answers)
   }
 
   // The normal question pages take over if the AI step fails.
@@ -135,6 +150,10 @@ export function describeRoutes ({ interpreter, postcodes, session, maxQuestions 
     }
 
     if (!interpretation.understood) {
+      // Someone who may be in distress is not told their text was not good
+      // enough. They are shown where to get help, and can try again.
+      if (interpretation.distress) return res.render('describe/support', { backLink: DESCRIBE, next: DESCRIBE, again: true })
+
       return res.status(400).render('describe/description', descriptionPage(value, 'We could not work out what your business needs. Add more detail, such as what your business does and what the money is for'))
     }
 
@@ -143,6 +162,13 @@ export function describeRoutes ({ interpreter, postcodes, session, maxQuestions 
     if (area) Object.assign(answers, { area, areaConfirmed: false })
 
     await carryOn(req, res, answers, interpretation)
+  })
+
+  // Where to get help. The page is written by the service, not the AI step.
+
+  router.get(SUPPORT, (req, res) => {
+    const { answers } = req.session
+    res.render('describe/support', { backLink: DESCRIBE, next: answers.route === 'describe' ? afterSupport(answers) : DESCRIBE })
   })
 
   // A follow-up question from the AI step
@@ -190,6 +216,8 @@ export function describeRoutes ({ interpreter, postcodes, session, maxQuestions 
     }
 
     if (!interpretation.understood) {
+      if (interpretation.distress) return res.render('describe/support', { backLink: QUESTION, next: QUESTION, again: true })
+
       return res.status(400).render('describe/question', questionPage(question, reply, 'We could not work out your answer. Say it another way, or skip this question'))
     }
 

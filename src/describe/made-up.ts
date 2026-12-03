@@ -30,6 +30,10 @@ const PURPOSES: Array<[RegExp, string]> = [
 
 const POSTCODE = /\b[a-z]{1,2}[0-9][a-z0-9]? ?[0-9][a-z]{2}\b/
 
+// A few phrases that suggest the person may harm themselves, so the page
+// saying where to get help can be tried.
+const DISTRESS = /\b(end(ing)? (it all|my life)|kill(ing)? myself|suicid\w*|harm(ing)? myself|can(not|'t) go on)\b/
+
 // The follow-up questions, in the order they are asked.
 const QUESTIONS: Array<[keyof Reading, string]> = [
   ['purposes', 'What would you spend the money on? For example, taking on staff, new equipment or developing a product.'],
@@ -125,7 +129,8 @@ export class MadeUpInterpreter implements Interpreter {
     return {
       understood: Boolean(reading.sectors ?? reading.purposes ?? reading.amounts),
       reading,
-      ...(next && { nextQuestion: { about: [next[0]], question: next[1] } })
+      ...(next && { nextQuestion: { about: [next[0]], question: next[1] } }),
+      ...(DISTRESS.test(text) && { distress: true })
     }
   }
 }

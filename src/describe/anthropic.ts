@@ -155,7 +155,7 @@ export class AnthropicInterpreter implements Interpreter {
 
     // The app's own checks decide what is used (see interpreter.ts), so the
     // reply is passed on as it is.
-    const { understood, nextQuestion, ...reading } = reply ?? {}
-    return { understood, reading, nextQuestion } as unknown as Interpretation
+    const { understood, nextQuestion, distress, ...reading } = reply ?? {}
+    return { understood, reading, nextQuestion, distress } as unknown as Interpretation
   }
 }

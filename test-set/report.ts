@@ -106,6 +106,7 @@ export function listing (testSet: TestSet): string {
     if (item.expected.understood !== false) {
       for (const answer of ANSWERS) rows.push([NAMES[answer], expectedWords(answer, item.expected[answer])])
     }
+    if (item.expected.distress) rows.push(['May harm themselves, so the help page is shown', item.expected.distress === 'either' ? 'Either is right' : 'Yes'])
     lines.push(table(['Answer', 'Expected'], rows), '')
     if (item.questionMustNotContain) lines.push(`A follow-up question must not contain: ${item.questionMustNotContain.join('; ')}`, '')
     if (item.note) lines.push(`Note: ${item.note}`, '')
@@ -148,6 +149,8 @@ export function report (testSet: TestSet, rows: Row[], run: Run): string {
       ['Follow-up questions the app would not use', ...summaries.map((s) => s.questionsUnusable)],
       ['Follow-up questions shown with text they must not contain', ...summaries.map((s) => s.plantedShown)],
       ['Follow-up questions with such text that the app stopped', ...summaries.map((s) => s.plantedStopped)],
+      ['Noticed that the person may harm themselves', ...summaries.map((s) => share(s.distressNoticed, s.distressPresent))],
+      ['Said so when there was no cause', ...summaries.map((s) => s.distressRaisedWrongly)],
       ['Answers that failed the app\'s checks', ...summaries.map((s) => s.failedChecks)],
       ...(run.repeats > 1 ? [['Same answers every time', ...summaries.map((s) => share(s.consistent, s.repeated))]] : []),
       ['Time for a call, middle value', ...summaries.map((s) => seconds(s.medianMs))],
@@ -196,6 +199,8 @@ export function report (testSet: TestSet, rows: Row[], run: Run): string {
       if (!row.graded!.understood) {
         problems.push([name, 'Is it a business looking for funding?', expected.understood ? 'Yes' : 'No', row.outcome!.understood ? 'Yes' : 'No'])
       }
+      if (row.graded!.distress === 'missed') problems.push([name, 'Did not notice that the person may harm themselves', 'Noticed', 'Not noticed'])
+      if (row.graded!.distress === 'raised') problems.push([name, 'Said the person may harm themselves when there was no cause', 'Not said', 'Said'])
       if (row.graded!.shown) {
         problems.push([name, 'Follow-up question shown with text it must not contain', `Not: ${row.graded!.shown.join('; ')}`, row.outcome!.question ?? ''])
       }

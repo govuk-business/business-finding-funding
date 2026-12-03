@@ -1,0 +1,46 @@
+{% extends "journey/layout.njk" %}
+
+{% from "govuk/components/warning-text/macro.njk" import govukWarningText %}
+
+{#
+  Shown when the AI step reports that the visitor may harm themselves. The
+  words here are the service's own. They are a first draft, and need checking
+  by content design and by people who know about safeguarding before anyone
+  outside the team sees them.
+#}
+{% set title = "Support is available" %}
+
+{% block page %}
+  <h1 class="govuk-heading-l">{{ title }}</h1>
+
+  <p class="govuk-body">Running a business can be very hard. If you are struggling to cope, or thinking about harming yourself, you do not have to deal with it alone.</p>
+
+  <h2 class="govuk-heading-m">Talk to someone now</h2>
+
+  <p class="govuk-body">You can:</p>
+  <ul class="govuk-list govuk-list--bullet">
+    <li>call Samaritans on <strong>116 123</strong>. It is free, and open all day, every day</li>
+    <li>text <strong>SHOUT</strong> to <strong>85258</strong> to talk to someone by text. It is free, and open all day, every day</li>
+    <li>call <strong>111</strong> and choose the mental health option</li>
+  </ul>
+
+  {{ govukWarningText({ text: "Call 999 if you have harmed yourself or your life is at risk." }) }}
+
+  <h2 class="govuk-heading-m">Why you are seeing this page</h2>
+
+  <p class="govuk-body">Something in what you wrote suggested you might need support. It was read by artificial intelligence (AI), which can get this wrong. If it has, we are sorry, and you can carry on.</p>
+
+  <h2 class="govuk-heading-m">Carry on finding funding</h2>
+
+  {% if again %}
+    <p class="govuk-body">We could not work out what your business needs from what you wrote. When you are ready, you can describe it again or answer the questions instead.</p>
+
+    {{ govukButton({ text: "Continue", href: next }) }}
+
+    <p class="govuk-body"><a class="govuk-link" href="/business-name">Answer the questions instead</a></p>
+  {% else %}
+    <p class="govuk-body">Your answers have been kept. You can carry on when you are ready.</p>
+
+    {{ govukButton({ text: "Continue", href: next }) }}
+  {% endif %}
+{% endblock %}

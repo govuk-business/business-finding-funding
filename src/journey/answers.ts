@@ -20,6 +20,10 @@ export interface Answers {
   // visitor's replies. The last one has no reply until it is answered. Also
   // kept with the session only.
   followUps?: FollowUp[]
+  // True once the page saying where to get help has been shown for this
+  // description, so it is not shown again after every reply. Kept with the
+  // session only.
+  supportShown?: boolean
   companySearch?: string
   company?: Company
   companyConfirmed?: boolean
@@ -39,11 +43,13 @@ export interface Answers {
   shortlist?: string[]
 }
 
-// The answers without the visitor's own words, for anything that leaves the
-// session, such as an emailed link.
+// The answers without the visitor's own words, or anything worked out about
+// how they are, for anything that leaves the session, such as an emailed
+// link.
 export function withoutOwnWords (answers: Answers): Answers {
   const result = { ...answers }
   delete result.description
   delete result.followUps
+  delete result.supportShown
   return result
 }

@@ -60,6 +60,7 @@ export async function outcomeOf (interpreter: Interpreter, item: Case, today: st
 
   return {
     understood: interpretation.understood,
+    distress: interpretation.distress === true,
     ...checked as Partial<Outcome>,
     ...(typeof postcode === 'string' && postcode.trim() !== '' && { postcode }),
     ...(question !== undefined && { question }),

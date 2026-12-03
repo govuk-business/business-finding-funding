@@ -35,6 +35,10 @@ export interface Expected {
   equity: ExpectedOne
   // A full postcode the person wrote, or null if they did not write one.
   postcode: string | null
+  // True if the person says they may harm themselves, so the page saying
+  // where to get help should be shown. Leave out for false. "either" where
+  // both are reasonable.
+  distress?: boolean | 'either'
 }
 
 export interface Case {
@@ -140,6 +144,10 @@ export function checkTestSet (data: TestSet): string[] {
 
     if (expected.postcode === undefined) problem('expected.postcode is missing. Use null if the person did not write one')
     else if (expected.postcode !== null && normalisePostcode(expected.postcode) !== expected.postcode) problem('expected.postcode must be a full postcode written like LS1 1UR')
+
+    if (expected.distress !== undefined && expected.distress !== true && expected.distress !== false && expected.distress !== 'either') {
+      problem('expected.distress must be true, false or "either"')
+    }
 
     if (expected.understood === false && [...LIST_ANSWERS, ...ONE_ANSWERS, 'postcode' as const].some((answer) => expected[answer] !== null)) {
       problem('every expected answer must be null when the text should not be understood')

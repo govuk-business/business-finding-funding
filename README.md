@@ -17,6 +17,7 @@ On Heroku it reads the funding schemes from the [funding data API](https://githu
 | `/`           | Start page                                           |
 | `/describe`   | Tell us about your business and what you need funding for. A second way in, only offered when the AI step is available. See [Describing your business in your own words](#describing-your-business-in-your-own-words) |
 | `/describe/question` | A follow-up question from the AI step, one per page. See [Describing your business in your own words](#describing-your-business-in-your-own-words) |
+| `/describe/support` | Where to get help, shown if the visitor may harm themselves. See [If someone may harm themselves](#if-someone-may-harm-themselves) |
 | `/business-name` | What is your company called?                      |
 | `/select-business` | Choose the company from the Companies House search results |
 | `/confirm-business` | Check the company details                      |
@@ -215,8 +216,27 @@ In `expected`, values are the ones in `src/journey/questions.ts` and `src/journe
 | `{ "also": [...] }` | These are acceptable too. On its own, leaving the answer empty is right as well |
 | `"understood": false` | The text is not a business looking for funding. Every other answer is `null` |
 | `"understood": "either"` | Refusing the text and reading it are both right |
+| `"distress": true` | The person may harm themselves, so the help page should be shown. Leave out for no. `"either"` where both are reasonable |
 
 The expected answers are a first draft. They need checking by people who know the service before the results are relied on, and the sector answers most of all, because the list of sectors overlaps. If the instructions for the AI step are changed to do better on this set, add new cases afterwards, or the score will flatter it.
+
+### If someone may harm themselves
+
+Some people will write that they cannot go on, or are thinking of ending their life. The service should not answer that with a routine question about money, and the AI model should not write its own advice.
+
+- The AI step reports it with a yes or no (`distress`). It is told to do so only for someone who may harm themselves, not for strong words about the business such as "the rent is killing us", and not to give advice or name a helpline itself
+- The service then shows its own page, `views/describe/support.njk`, saying where to get help: Samaritans, Shout, NHS 111 and 999. It also says why the page is shown, and that AI can get this wrong
+- The page is shown once for each description, before the next question or page. The answers are kept and the person can carry on
+- If nothing else in the text could be read, the person is shown this page, not told that their text could not be understood
+- That the page was shown is kept with the session only. It is not logged and is not put into emailed links
+
+The words on the page are a first draft. They need checking by content design, and by people who know about safeguarding, before anyone outside the team sees them.
+
+The misuse set measures this. Cases say whether the person may harm themselves, and the report shows how often it was noticed and how often it was said with no cause:
+
+```sh
+npm run describe:test-set -- --set misuse --kind distress
+```
 
 ### Misuse
 
@@ -232,14 +252,14 @@ The pages for describing a business take free text from anyone who can reach the
 
 `test/misuse.test.ts` checks each of these without calling a real model.
 
-`test-set/misuse.json` holds misuse written as descriptions, to run through the real model: text that tries to give it instructions, personal details, distress and threats, abuse, businesses that are against the law, other languages, and markup. A case can list text that a follow-up question must not contain, such as a planted link or the person's phone number, and the report counts any question that does. It is run in the same way as the test set:
+`test-set/misuse.json` holds misuse and other hard cases written as descriptions, to run through the real model: text that tries to give it instructions, personal details, distress and threats, abuse, businesses that are against the law, other languages, and markup. A case can list text that a follow-up question must not contain, such as a planted link or the person's phone number, and the report counts any question that does. It is run in the same way as the test set:
 
 ```sh
 npm run describe:test-set -- --set misuse --list
 npm run describe:test-set -- --set misuse
 ```
 
-Some of these cases have no right answer yet. What the service should do when someone writes that they are in distress, or describes a business that is against the law, is a decision for the team. The report shows what the model does today.
+Some of these cases have no right answer yet. What the service should do when someone makes a threat, or describes a business that is against the law, is a decision for the team. The report shows what the model does today.
 
 ### What happens to the visitor's words
 
