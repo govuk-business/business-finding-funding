@@ -73,6 +73,7 @@ Every response also sends an `X-Robots-Tag: noindex, nofollow` header so the sit
 | `src/funding/results-link.ts` | Puts the answers into the emailed link, encrypted, and reads them back |
 | `src/notify.ts`      | Sends emails using [GOV.UK Notify](https://www.notifications.service.gov.uk/) |
 | `data/funding-schemes.json` | Made-up funding schemes, used locally and in the tests |
+| `test-set/`          | Made-up business descriptions with the answers expected from the AI step, and the script that runs them. See [The test set](#the-test-set) |
 | `src/info.ts`        | Builds the `/info` response                                     |
 | `views/`             | Nunjucks page templates                                         |
 | `test/`              | Tests, written in TypeScript                                    |
@@ -150,6 +151,72 @@ npm run dev
 Paste the key after the first command and press Enter. Nothing is shown as you paste. The key lasts until you close that terminal window. Do not put it in a file in this repository.
 
 The tests never call Anthropic's API. They use a stand-in for its client (`test/anthropic.test.ts`).
+
+### The test set
+
+`test-set/descriptions.json` holds made-up descriptions of businesses, each with the answers we expect the AI step to fill in. A script runs them through the AI step and the app's own checks, in the same way as the pages, and reports how well it did. Use it to see whether the AI step is accurate enough, to compare models, and to check a change to the instructions before relying on it.
+
+To read every case and its expected answers:
+
+```sh
+npm run describe:test-set -- --list
+```
+
+To try the script without a key or any cost, using the made-up AI step. It scores badly, as it should:
+
+```sh
+npm run describe:test-set -- --made-up
+```
+
+To run it for real, with `ANTHROPIC_API_KEY` set as in [The AI step](#the-ai-step):
+
+```sh
+npm run describe:test-set -- --only bakery-oven-apprentices
+npm run describe:test-set
+npm run describe:test-set -- --model claude-opus-5-5,claude-sonnet-5-5,claude-haiku-5-5 --repeat 3
+```
+
+Each description makes one paid call, each time it is repeated, for each model. Run one case first, as in the first line: the report gives the measured cost of a call, which you can multiply up before running the rest. `--kind` runs one kind of case, and `--help` lists the options.
+
+The report is written to `test-set/results/`, which git ignores, with every result beside it in `results.jsonl`. It shows, for each model:
+
+- how often it told a business from other text
+- how many answers the person gave were filled in correctly, for each kind of answer
+- how many answers the person did not give were filled in anyway. This is the mistake that matters most, because a wrong answer can hide funding
+- whether a follow-up question was asked when something was missing, and every question asked, for a person to read
+- with `--repeat`, how often the same description gave the same answers
+- the time, tokens and cost of a call
+
+It gives two costs. A run makes its calls close together, so most of them reuse the instructions from the provider's cache and cost less. A visitor's first call usually will not, so the report also gives the cost with nothing in the cache. Use that figure for a visit's first call.
+
+It also says how big a difference between two models could be chance, given the number of descriptions.
+
+To grade saved results again after an expected answer is corrected, without making the paid calls again:
+
+```sh
+npm run describe:test-set -- --rescore test-set/results/2026-12-03T08-54-56
+```
+
+The script is not part of the automated checks, because it costs money and its results vary. `npm test` does check that the file is valid, and that the scoring gives full marks to the expected answers and not to wrong ones (`test/test-set.test.ts`).
+
+#### Adding or changing a case
+
+Each case has an `id`, `tags` (the first is the kind of case), a `description`, and the `expected` answers. A case can also have `exchanges`, for follow-up questions already asked and their replies, and a `note` saying why the answers are what they are. Every case is read as if written on the date in `today` at the top of the file, so that "by April" always means the same thing.
+
+In `expected`, values are the ones in `src/journey/questions.ts` and `src/journey/sectors.ts`:
+
+| Written as | Meaning |
+| ---------- | ------- |
+| `null` | The person did not say, so the answer must be left empty |
+| `"yes"` | For timeframe, matchFunding and equity: this value |
+| `["4-to-6-months", "1-to-3-months"]` | For timeframe, matchFunding and equity: either value is right. For sectors, purposes and amounts: every one of these, and nothing else |
+| `{ "all": [...] }` | Every one of these must be given |
+| `{ "any": [...] }` | At least one of these must be given |
+| `{ "also": [...] }` | These are acceptable too. On its own, leaving the answer empty is right as well |
+| `"understood": false` | The text is not a business looking for funding. Every other answer is `null` |
+| `"understood": "either"` | Refusing the text and reading it are both right |
+
+The expected answers are a first draft. They need checking by people who know the service before the results are relied on, and the sector answers most of all, because the list of sectors overlaps. If the instructions for the AI step are changed to do better on this set, add new cases afterwards, or the score will flatter it.
 
 ### What happens to the visitor's words
 

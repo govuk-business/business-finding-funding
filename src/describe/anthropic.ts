@@ -35,6 +35,31 @@ export interface MessagesClient {
   beta: { messages: { create: (params: Params, options: { signal: AbortSignal }) => Promise<Message> } }
 }
 
+// What one call used. No text is recorded.
+export interface Call {
+  // The model that gave the reply, which differs from the one asked for if
+  // the request was declined and tried on another.
+  model: string
+  stopReason: string | null
+  inputTokens: number
+  cacheReadTokens: number
+  cacheWriteTokens: number
+  outputTokens: number
+  // From sending the request to having the reply, including a second
+  // attempt if there was one. This is how long the visitor waited.
+  ms: number
+}
+
+// Writes what a call used to the logs, for working out cost.
+function logCall (call: Call): void {
+  console.log(`AI step: model=${call.model} stop=${call.stopReason} input=${call.inputTokens} cached=${call.cacheReadTokens} output=${call.outputTokens} ms=${call.ms}`)
+}
+
+// Anthropic's client with the time limits above.
+export function anthropicClient (apiKey: string): MessagesClient {
+  return new Anthropic({ apiKey, timeout: TIMEOUT_MS, maxRetries: MAX_RETRIES })
+}
+
 interface Options {
   apiKey: string
   // Leave out for DEFAULT_MODEL.
@@ -45,6 +70,8 @@ interface Options {
   // message never quotes what was sent.
   describeBadRequests?: boolean
   client?: MessagesClient
+  // Called with what each call used. Leave out to write it to the logs.
+  record?: (call: Call) => void
 }
 
 // Problems with the key or the model name. They do not depend on what was
@@ -56,11 +83,13 @@ export class AnthropicInterpreter implements Interpreter {
   private readonly model: string
   private readonly describeBadRequests: boolean
   private readonly client: MessagesClient
+  private readonly record: (call: Call) => void
 
-  constructor ({ apiKey, model, describeBadRequests = false, client }: Options) {
+  constructor ({ apiKey, model, describeBadRequests = false, client, record = logCall }: Options) {
     this.model = model ?? DEFAULT_MODEL
     this.describeBadRequests = describeBadRequests
-    this.client = client ?? new Anthropic({ apiKey, timeout: TIMEOUT_MS, maxRetries: MAX_RETRIES })
+    this.client = client ?? anthropicClient(apiKey)
+    this.record = record
   }
 
   // Describes a failure without anything the visitor wrote.
@@ -95,9 +124,16 @@ export class AnthropicInterpreter implements Interpreter {
       throw this.failure(err)
     }
 
-    // What each call used, for working out cost. No text is logged.
     const { usage } = message
-    console.log(`AI step: model=${message.model} stop=${message.stop_reason} input=${usage.input_tokens} cached=${usage.cache_read_input_tokens ?? 0} output=${usage.output_tokens} ms=${Date.now() - started}`)
+    this.record({
+      model: message.model,
+      stopReason: message.stop_reason,
+      inputTokens: usage.input_tokens,
+      cacheReadTokens: usage.cache_read_input_tokens ?? 0,
+      cacheWriteTokens: usage.cache_creation_input_tokens ?? 0,
+      outputTokens: usage.output_tokens,
+      ms: Date.now() - started
+    })
 
     if (message.stop_reason === 'refusal') {
       throw new Error(`Anthropic's safety checks declined the request (${message.stop_details?.category ?? 'no category'})`)
