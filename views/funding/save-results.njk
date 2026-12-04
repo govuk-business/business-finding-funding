@@ -6,7 +6,7 @@
   <form method="post" action="/save-results" novalidate>
     <h1 class="govuk-heading-l">{{ title }}</h1>
 
-    <p class="govuk-body">We’ll email you a link so you can come back to your funding results and shortlist for <strong>{{ company.name }}</strong>.</p>
+    <p class="govuk-body">We’ll email you a link so you can come back to your funding results and shortlist{% if company %} for <strong>{{ company.name }}</strong>{% endif %}.</p>
     <p class="govuk-body">The link will work for {{ linkDays }} days. Anyone with the link can see your answers, so do not forward the email.</p>
 
     {{ govukInput({

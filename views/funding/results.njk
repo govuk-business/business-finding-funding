@@ -12,7 +12,7 @@
   {% include "funding/example-warning.njk" %}
 
   {% set insetHtml %}
-    <p class="govuk-body">These are based on your answers about <strong>{{ company.name }}</strong>.</p>
+    <p class="govuk-body">These are based on your answers{% if company %} about <strong>{{ company.name }}</strong>{% endif %}.</p>
     <p class="govuk-body"><a class="govuk-link" href="/check-answers">Change your answers</a></p>
   {% endset %}
   {{ govukInsetText({ html: insetHtml }) }}

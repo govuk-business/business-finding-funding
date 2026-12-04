@@ -4,6 +4,9 @@ import express, { type Express, type NextFunction, type Request, type Response }
 import nunjucks from 'nunjucks'
 import { CompaniesHouseApi, FakeCompaniesHouse, missingCompaniesHouse, type CompaniesHouse } from './companies-house'
 import type { Config } from './config'
+import type { Interpreter } from './describe/interpreter'
+import { MadeUpInterpreter } from './describe/made-up'
+import { describeRoutes } from './describe/routes'
 import { fundingRoutes } from './funding/routes'
 import { fileFunding, FundingApi, type FundingSource } from './funding/source'
 import { info } from './info'
@@ -25,12 +28,17 @@ export interface Services {
   notify: Notify
   // Undefined in production if REDIS_URL is not set.
   sessions?: SessionStore
+  // The AI step for describing a business in your own words. That route is
+  // not offered without it.
+  interpreter?: Interpreter
 }
 
 // Uses made-up Companies House data, and does not send emails, when running
 // locally without API keys. Reads the funding schemes from the funding data
 // API when FUNDING_API_URL is set, and from the data file otherwise. Keeps
-// answers in memory when running locally without Redis.
+// answers in memory when running locally without Redis. Offers the route
+// for describing a business in your own words only when running locally,
+// with a made-up AI step, until the real one is built.
 export function createServices (config: Config): Services {
   let companiesHouse: CompaniesHouse
 
@@ -65,7 +73,14 @@ export function createServices (config: Config): Services {
     sessions = new MemoryStore()
   }
 
-  return { companiesHouse, postcodes: new PostcodesIo(), funding, notify, sessions }
+  let interpreter: Interpreter | undefined
+
+  if (!config.production) {
+    console.warn('Describing a business in your own words uses a made-up AI step, which only looks for key words')
+    interpreter = new MadeUpInterpreter()
+  }
+
+  return { companiesHouse, postcodes: new PostcodesIo(), funding, notify, sessions, interpreter }
 }
 
 // Locally, a missing SESSION_SECRET is made up when the app starts, so
@@ -134,12 +149,15 @@ export function createApp (config: Config, services: Services = createServices(c
   })
 
   app.get('/', (req, res) => {
-    res.render('index')
+    res.render('index', { describe: Boolean(services.interpreter) })
   })
 
   const secret = sessionSecret(config)
   const answers = session({ store: services.sessions, secret, production: config.production })
   app.use(journeyRoutes({ ...services, session: answers }))
+  if (services.interpreter) {
+    app.use(describeRoutes({ interpreter: services.interpreter, postcodes: services.postcodes, session: answers }))
+  }
   app.use(fundingRoutes({
     funding: services.funding,
     session: answers,

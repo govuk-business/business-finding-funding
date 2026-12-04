@@ -8,6 +8,10 @@ import type { Answers } from './answers'
 
 export const CHECK_ANSWERS = '/check-answers'
 
+// Where a visitor describes their business in their own words instead. It
+// is not one of the steps below, because it is a different way in.
+export const DESCRIBE = '/describe'
+
 interface Step {
   path: string
   // Answers that belong to this step, removed if the step stops applying.
@@ -20,6 +24,12 @@ export function hasUkPostcode (answers: Answers): boolean {
   return Boolean(answers.company?.postcode && normalisePostcode(answers.company.postcode))
 }
 
+// The Companies House questions are not asked when the visitor has described
+// their business in their own words.
+function asksForCompany (answers: Answers): boolean {
+  return answers.route !== 'describe'
+}
+
 function wantsPremises (answers: Answers): boolean {
   return answers.purposes?.includes('premises') ?? false
 }
@@ -29,9 +39,9 @@ function premisesElsewhere (answers: Answers): boolean {
 }
 
 const STEPS: Step[] = [
-  { path: '/business-name', answers: ['companySearch'], isAnswered: (a) => Boolean(a.companySearch) },
-  { path: '/select-business', answers: ['company'], isAnswered: (a) => Boolean(a.company) },
-  { path: '/confirm-business', answers: ['companyConfirmed'], isAnswered: (a) => a.companyConfirmed === true },
+  { path: '/business-name', answers: ['companySearch'], applies: asksForCompany, isAnswered: (a) => Boolean(a.companySearch) },
+  { path: '/select-business', answers: ['company'], applies: asksForCompany, isAnswered: (a) => Boolean(a.company) },
+  { path: '/confirm-business', answers: ['companyConfirmed'], applies: asksForCompany, isAnswered: (a) => a.companyConfirmed === true },
   {
     path: '/registered-address',
     answers: ['useRegisteredAddress'],
@@ -120,5 +130,5 @@ export function previousPath (path: string, answers: Answers): string {
   for (let i = index - 1; i >= 0; i--) {
     if (applies(STEPS[i], answers)) return STEPS[i].path
   }
-  return '/'
+  return answers.route === 'describe' ? DESCRIBE : '/'
 }
