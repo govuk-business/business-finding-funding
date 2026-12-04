@@ -1,0 +1,41 @@
+{% extends "journey/layout.njk" %}
+
+{% from "govuk/components/character-count/macro.njk" import govukCharacterCount %}
+{% from "govuk/components/warning-text/macro.njk" import govukWarningText %}
+
+{% set title = "Tell us about your business and what you need funding for" %}
+
+{% block page %}
+  <h1 class="govuk-heading-l">{{ title }}</h1>
+
+  {% if madeUp %}
+    {{ govukWarningText({ text: "This is using a made-up AI step that only looks for a few key words. It is for building and testing the pages." }) }}
+  {% endif %}
+
+  <p class="govuk-body">We use artificial intelligence (AI) to read what you write and fill in answers for you. You can check and change them before you see your funding options.</p>
+
+  <p class="govuk-body">It helps to say:</p>
+  <ul class="govuk-list govuk-list--bullet">
+    <li>what your business does</li>
+    <li>what you want the money for</li>
+    <li>roughly how much you need, and when</li>
+    <li>whether your business could pay part of the costs itself</li>
+  </ul>
+
+  <form method="post" action="/describe" novalidate>
+    {{ govukCharacterCount({
+      label: { text: "Describe your business and what you need", classes: "govuk-label--m" },
+      hint: { text: "Use your own words. Do not include personal information, such as names or contact details." },
+      id: "description",
+      name: "description",
+      rows: 8,
+      maxlength: maxLength,
+      value: value,
+      errorMessage: error and { text: error.text }
+    }) }}
+
+    {{ govukButton({ text: "Continue" }) }}
+  </form>
+
+  <p class="govuk-body">Or <a class="govuk-link" href="/business-name">answer the questions instead</a>.</p>
+{% endblock %}
