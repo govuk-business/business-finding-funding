@@ -1,9 +1,21 @@
 {% extends "journey/layout.njk" %}
 
+{% from "govuk/components/inset-text/macro.njk" import govukInsetText %}
+
 {% set title = "Check your answers" %}
 
 {% block page %}
   <h1 class="govuk-heading-l">{{ title }}</h1>
+
+  {% if described %}
+    {% set insetHtml %}
+      <p class="govuk-body">We filled in these answers from your description. Check they are right, and change any that are not.</p>
+      {% if canChangeDescription %}
+        <p class="govuk-body"><a class="govuk-link" href="/describe">Change your description</a></p>
+      {% endif %}
+    {% endset %}
+    {{ govukInsetText({ html: insetHtml }) }}
+  {% endif %}
 
   {{ govukSummaryList({ rows: rows }) }}
 

@@ -1,0 +1,13 @@
+{% extends "journey/layout.njk" %}
+
+{% set title = "Sorry, we could not read your description" %}
+
+{% block page %}
+  <h1 class="govuk-heading-l">{{ title }}</h1>
+
+  <p class="govuk-body">You can still find funding by answering some questions.</p>
+
+  {{ govukButton({ text: "Continue", href: next }) }}
+
+  <p class="govuk-body"><a class="govuk-link" href="/describe">Try again</a></p>
+{% endblock %}
