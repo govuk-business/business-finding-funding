@@ -60,7 +60,14 @@ export function redisStore (url: string, { keyPrefix = 'session:' } = {}): Sessi
     async get (id) {
       await connected
       const value = await client.getEx(id, { type: 'EX', value: SESSION_SECONDS })
-      return value ? JSON.parse(value) as Answers : undefined
+      if (!value) return undefined
+
+      try {
+        return JSON.parse(value) as Answers
+      } catch {
+        // The error from reading it would quote part of the answers.
+        throw new Error('The saved answers could not be read')
+      }
     },
     async set (id, answers) {
       await connected
