@@ -9,6 +9,18 @@ export interface Config {
   serviceUrl?: string
   fundingApiUrl?: string
   redisUrl?: string
+  anthropicApiKey?: string
+  anthropicModel?: string
+  describeMaxQuestions: number
+  describeMaxCallsPerHour: number
+}
+
+const DESCRIBE_MAX_QUESTIONS = 3
+const DESCRIBE_MAX_CALLS_PER_HOUR = 300
+
+// A whole number of 0 or more, or the default if it is missing or not one.
+function count (value: string | undefined, fallback: number): number {
+  return value !== undefined && /^\d+$/.test(value.trim()) ? Number(value) : fallback
 }
 
 // All settings come from environment variables, read in one place, so the
@@ -28,6 +40,17 @@ export function loadConfig (env: NodeJS.ProcessEnv = process.env): Config {
     // data file in this repository.
     fundingApiUrl: env.FUNDING_API_URL?.replace(/\/+$/, '') || undefined,
     // Where visitors' answers are kept. Heroku Redis sets it.
-    redisUrl: env.REDIS_URL || undefined
+    redisUrl: env.REDIS_URL || undefined,
+    // For the AI step that reads a visitor's description of their business.
+    // Without the key, that route is not offered in production. The model
+    // is the one in src/describe/anthropic.ts unless another is named.
+    anthropicApiKey: env.ANTHROPIC_API_KEY || undefined,
+    anthropicModel: env.ANTHROPIC_MODEL?.trim() || undefined,
+    // The most follow-up questions the AI step may ask a visitor who has
+    // described their business in their own words. 0 turns them off.
+    describeMaxQuestions: count(env.DESCRIBE_MAX_QUESTIONS, DESCRIBE_MAX_QUESTIONS),
+    // The most calls to the AI step in an hour, for all visitors together,
+    // so that a mistake or misuse cannot run up cost.
+    describeMaxCallsPerHour: count(env.DESCRIBE_MAX_CALLS_PER_HOUR, DESCRIBE_MAX_CALLS_PER_HOUR)
   }
 }

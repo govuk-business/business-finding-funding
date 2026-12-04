@@ -27,8 +27,16 @@ function fieldList (req: Request, name: string): string[] {
   return values.filter((item): item is string => typeof item === 'string' && item !== '')
 }
 
+// Answering a normal page ends any follow-up question from the AI step that
+// is still waiting for a reply, so a stale one cannot later replace answers
+// given since.
+function withoutWaitingFollowUp (answers: Answers): Answers {
+  const followUps = answers.followUps?.filter((followUp) => followUp.reply !== undefined)
+  return followUps ? { ...answers, followUps } : answers
+}
+
 async function save (req: Request, answers: Answers): Promise<void> {
-  await req.session.save(tidy(answers))
+  await req.session.save(tidy(withoutWaitingFollowUp(answers)))
 }
 
 // Moves on to the next question that has not been answered, which is the
@@ -50,13 +58,11 @@ export function journeyRoutes ({ companiesHouse, postcodes, session }: JourneyOp
   // Every page sends the visitor to the right question if they have skipped
   // ahead, or if their answers have been lost, for example after closing
   // the browser.
-  router.use(JOURNEY_PATHS, session, express.urlencoded({ extended: false }), async (req, res, next) => {
-    // "Start now" always means the question route, so going to its first
-    // page leaves the description route. The answers need giving again, as
-    // they do when a different company is chosen.
-    if (req.baseUrl === '/business-name' && req.session.answers.route === 'describe') {
-      await save(req, {})
-    }
+  router.use(JOURNEY_PATHS, session, express.urlencoded({ extended: false }), (req, res, next) => {
+    // "Start now" always means the question route, so its first page can be
+    // seen from the description route. Nothing changes until a company
+    // name is entered.
+    if (req.baseUrl === '/business-name' && req.session.answers.route === 'describe') return next()
 
     if (canVisit(req.baseUrl, req.session.answers)) return next()
     res.redirect(nextPath(req.session.answers))
@@ -83,7 +89,10 @@ export function journeyRoutes ({ companiesHouse, postcodes, session }: JourneyOp
       return res.status(400).render('journey/business-name', { backLink: '/', value, error: { text: error, href: '#companyName' } })
     }
 
-    await save(req, { ...req.session.answers, companySearch: value })
+    // Entering a company name leaves the description route. The answers
+    // need giving again, as they do when a different company is chosen.
+    const { answers } = req.session
+    await save(req, answers.route === 'describe' ? { companySearch: value } : { ...answers, companySearch: value })
     res.redirect('/select-business')
   })
 

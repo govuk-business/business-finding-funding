@@ -73,7 +73,7 @@ test('any other error is logged without its details', async () => {
 
     assert.equal(res?.status, 500)
     assert.equal(lines.length, 1)
-    assert.match(lines[0], /^Error: The answers could not be saved\n\s+at /)
+    assert.match(lines[0], /^an unexpected Error\n\s+at /)
     assert.doesNotMatch(lines[0], new RegExp(TYPED))
   } finally {
     broken.close()

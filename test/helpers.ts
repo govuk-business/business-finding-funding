@@ -18,7 +18,7 @@ export interface TestServer {
 // keeps answers in memory.
 export async function startServer (config: Partial<Config> = {}, services: Partial<Services> = {}): Promise<TestServer> {
   const app = createApp(
-    { port: 0, production: false, sessionSecret: 'test-session-secret', ...config },
+    { port: 0, production: false, sessionSecret: 'test-session-secret', describeMaxQuestions: 3, describeMaxCallsPerHour: 300, ...config },
     { companiesHouse: new FakeCompaniesHouse(), postcodes: new FakePostcodes(), funding: fileFunding(), notify: new FakeNotify(), sessions: new MemoryStore(), ...services }
   )
   const server = app.listen(0)
@@ -67,6 +67,14 @@ export class Browser {
     }
     return res
   }
+}
+
+// Submits the page for a follow-up question as a browser would. The form
+// has a hidden field saying which question the page showed.
+export async function submitReply (b: Browser, form: Record<string, string>): Promise<Response> {
+  const page = await (await b.get('/describe/question')).text()
+  const asked = / name="asked" value="([^"]*)"/.exec(page)?.[1]
+  return await b.post('/describe/question', { ...(asked !== undefined && { asked }), ...form })
 }
 
 // Answers every question for EXAMPLE BAKERY LIMITED in Manchester.

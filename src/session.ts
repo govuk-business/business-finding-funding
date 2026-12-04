@@ -3,6 +3,7 @@ import type { RequestHandler } from 'express'
 import { createClient } from '@redis/client'
 import { readCookie, safeEqual } from './cookies'
 import type { Answers } from './journey/answers'
+import { LoggableError } from './loggable'
 
 // Keeps the visitor's answers in Redis. The browser only holds a cookie
 // with a random session ID, signed with SESSION_SECRET.
@@ -66,7 +67,7 @@ export function redisStore (url: string, { keyPrefix = 'session:' } = {}): Sessi
         return JSON.parse(value) as Answers
       } catch {
         // The error from reading it would quote part of the answers.
-        throw new Error('The saved answers could not be read')
+        throw new LoggableError('The saved answers could not be read')
       }
     },
     async set (id, answers) {
@@ -130,7 +131,7 @@ interface SessionOptions {
 export function session ({ store, secret, production }: SessionOptions): RequestHandler {
   if (!secret || !store) {
     const missing = !secret ? 'SESSION_SECRET' : 'REDIS_URL'
-    return (req, res, next) => { next(new Error(`${missing} is not set`)) }
+    return (req, res, next) => { next(new LoggableError(`${missing} is not set`)) }
   }
   const key = secret
   const sessions = store

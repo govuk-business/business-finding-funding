@@ -6,7 +6,7 @@ It is written in [TypeScript](https://www.typescriptlang.org/) and built with [E
 
 It asks about the visitor's company, using Companies House, the local authority area they want funding in, and what they need the funding for. It then shows funding schemes that match, which they can add to a shortlist.
 
-A second route is being tried, where the visitor describes their business in their own words and an AI step fills in the answers. It is only offered when running locally for now. See [Describing your business in your own words](#describing-your-business-in-your-own-words).
+A second route is being tried, where the visitor describes their business in their own words and an AI step fills in the answers. It is only offered when `ANTHROPIC_API_KEY` is set, or when running locally. See [Describing your business in your own words](#describing-your-business-in-your-own-words).
 
 On Heroku it reads the funding schemes from the [funding data API](https://github.com/govuk-business/business-finding-funding-api), which publishes the schemes in TPX's One Platform schema workbook. Locally, and in the tests, it uses made-up schemes from its own data file. See [Funding data](#funding-data) and [Reading the schemes from the funding data API](#reading-the-schemes-from-the-funding-data-api).
 
@@ -16,6 +16,8 @@ On Heroku it reads the funding schemes from the [funding data API](https://githu
 | ------------- | ---------------------------------------------------- |
 | `/`           | Start page                                           |
 | `/describe`   | Tell us about your business and what you need funding for. A second way in, only offered when the AI step is available. See [Describing your business in your own words](#describing-your-business-in-your-own-words) |
+| `/describe/question` | A follow-up question from the AI step, one per page. See [Describing your business in your own words](#describing-your-business-in-your-own-words) |
+| `/describe/support` | Where to get help, shown if the visitor may harm themselves. See [If someone may harm themselves](#if-someone-may-harm-themselves) |
 | `/business-name` | What is your company called?                      |
 | `/select-business` | Choose the company from the Companies House search results |
 | `/confirm-business` | Check the company details                      |
@@ -60,8 +62,11 @@ Every response also sends an `X-Robots-Tag: noindex, nofollow` header so the sit
 | `src/journey/sectors.ts` | The sectors, and how they are suggested from SIC codes   |
 | `src/journey/routes.ts` | The Express routes for the question pages                 |
 | `src/describe/interpreter.ts` | What the AI step must do, and the checks on what it returns |
-| `src/describe/made-up.ts` | A made-up AI step that looks for key words, for running locally |
-| `src/describe/routes.ts` | The Express routes for the page where a visitor describes their business |
+| `src/describe/prompt.ts` | The instructions given to the AI model, and the form its reply must take, built from the same option lists as the question pages |
+| `src/describe/anthropic.ts` | The AI step, calling a model through Anthropic's API |
+| `src/describe/made-up.ts` | A made-up AI step that looks for key words, for running locally without a key |
+| `src/describe/routes.ts` | The Express routes for the pages where a visitor describes their business and answers follow-up questions |
+| `src/loggable.ts`    | Which errors may have their message written to the logs, so that what a visitor typed never is |
 | `src/funding/schemes.ts` | The format of the funding data, and the checks run on it when the app starts |
 | `src/funding/source.ts` | Where the schemes come from: the data file, or the funding data API |
 | `src/funding/match.ts` | The rules for which schemes to show and which are most relevant |
@@ -70,6 +75,7 @@ Every response also sends an `X-Robots-Tag: noindex, nofollow` header so the sit
 | `src/funding/results-link.ts` | Puts the answers into the emailed link, encrypted, and reads them back |
 | `src/notify.ts`      | Sends emails using [GOV.UK Notify](https://www.notifications.service.gov.uk/) |
 | `data/funding-schemes.json` | Made-up funding schemes, used locally and in the tests |
+| `test-set/`          | Made-up business descriptions with the answers expected from the AI step, and the script that runs them. See [The test set](#the-test-set) |
 | `src/info.ts`        | Builds the `/info` response                                     |
 | `views/`             | Nunjucks page templates                                         |
 | `test/`              | Tests, written in TypeScript                                    |
@@ -100,9 +106,9 @@ As the service grows, keep its rules (for example, matching businesses to fundin
 
 ## Describing your business in your own words
 
-This is a proof of concept of a second route through the service. Instead of answering each question, the visitor describes their business and what they need funding for in one text box. An AI step reads the description and fills in the answers it can. The service then carries on as normal:
+This is a proof of concept of a second route through the service. Instead of answering each question, the visitor describes their business and what they need funding for in one text box. An AI step reads the description and fills in the answers it can. If something is missing, it may ask a few follow-up questions. The service then carries on as normal:
 
-- the postcode pages ask where the business is. A postcode in the description is looked up in the same way, never worked out by the AI step
+- the postcode pages ask where the business is. A postcode in the description or a reply is looked up in the same way, never worked out by the AI step
 - the normal question pages ask for anything the description did not say
 - the check answers page shows what was filled in, and the visitor can change any of it
 - the same matching rules produce the same results page
@@ -111,14 +117,159 @@ The AI step only fills in answers. It does not choose, rank or describe funding.
 
 The Companies House questions are not asked on this route, because the matching rules do not use the company record.
 
-The real AI step is not built yet. Until it is:
+### Follow-up questions
 
-- when running locally, a made-up AI step is used (`src/describe/made-up.ts`). It only looks for a few key words and figures, such as "oven" or "£40,000", so the pages can be built and tested. The page says when it is in use. It is not a guide to what the real one will understand
+The AI step words each follow-up question, and the visitor answers in their own words, one question per page. The AI step then reads the description and all the replies again.
+
+- A question is only used if it is about an answer that is still missing and is 300 characters or fewer (`usableQuestion` in `src/describe/interpreter.ts`). It is shown as plain text. If it cannot be used, the normal pages ask instead
+- At most 3 are asked. `DESCRIBE_MAX_QUESTIONS` changes this, and `0` turns them off
+- "Skip this question" ends the follow-up questions, and the normal pages ask for whatever is missing
+- Every follow-up question is at the same address, so the form says which question it showed. A reply or a skip from a page showing an earlier question, for example in another tab, is not used, and the visitor is shown the question that is waiting
+- If the AI step fails on a reply, the answers so far are kept and the normal pages take over
+
+### The AI step
+
+When `ANTHROPIC_API_KEY` is set, the AI step calls a model through [Anthropic's API](https://platform.claude.com/docs) (`src/describe/anthropic.ts`).
+
+- One call is made each time the visitor submits their description or a reply. Each call is complete in itself, so nothing is remembered by the API between calls
+- A call sends the instructions, today's date, the description, and any follow-up questions with their replies. Nothing else about the visitor is sent. Do not set `ANTHROPIC_LOG`: the app stops it turning on the library's logging of requests, which would include what the visitor wrote
+- The instructions and the form of the reply are in `src/describe/prompt.ts`. They are built from the same option lists as the question pages. The reply must be data in a fixed form, not prose, and every value in it is still checked before it is used
+- The model is `claude-opus-5-5`, at its lowest effort setting, unless `ANTHROPIC_MODEL` names another
+- An attempt is given 12 seconds, and one more is made if it fails. The whole call is stopped after 20 seconds, so the visitor is never left waiting longer than Heroku allows. If it still fails, the normal question pages take over
+- If Anthropic's safety checks decline a request, the API tries it once on the model Anthropic recommends for that case. If that is declined too, the normal question pages take over
+- Each call writes one line to the logs with the model, the number of tokens used and the time taken, for working out cost. Tokens written to the API's store of the instructions (`cache_write`) and tokens read back from it (`cache_read`) are counted apart from ordinary input, because each is charged at a different rate. Failures are logged with the API's status and request ID. The reason the API gives for rejecting the form of a request is left out, because it might quote what was sent. The test set script shows it, to help find mistakes
+
+Without the key:
+
+- when running locally, a made-up AI step is used (`src/describe/made-up.ts`). It only looks for a few key words and figures, such as "oven" or "£40,000", and asks set follow-up questions, so the pages can be built and tested. The pages say when it is in use. It is not a guide to what the real one will understand or ask
 - in production, which includes Heroku, the route is not offered and `/describe` is not found
 
-The visitor's description is kept with their answers in Redis for 24 hours. It is never written to the logs and is not put into emailed links.
+To try the real AI step locally, give the app a key without leaving it in your shell history:
 
-Choosing "Start now", or "answer the questions instead", leaves this route and starts the questions from the beginning.
+```sh
+read -s ANTHROPIC_API_KEY && export ANTHROPIC_API_KEY
+npm run dev
+```
+
+Paste the key after the first command and press Enter. Nothing is shown as you paste. The key lasts until you close that terminal window. Do not put it in a file in this repository.
+
+The key comes from Anthropic's developer platform, under API keys. Use one made only for this app, in a workspace with a spending limit. To run with real funding schemes as well, see [With the real AI step and the real funding schemes](#with-the-real-ai-step-and-the-real-funding-schemes).
+
+The tests never call Anthropic's API. They use a stand-in for its client (`test/anthropic.test.ts`).
+
+### The test set
+
+`test-set/descriptions.json` holds made-up descriptions of businesses, each with the answers we expect the AI step to fill in. A script runs them through the AI step and the app's own checks, in the same way as the pages, and reports how well it did. Use it to see whether the AI step is accurate enough, to compare models, and to check a change to the instructions before relying on it.
+
+To read every case and its expected answers:
+
+```sh
+npm run describe:test-set -- --list
+```
+
+To try the script without a key or any cost, using the made-up AI step. It scores badly, as it should:
+
+```sh
+npm run describe:test-set -- --made-up
+```
+
+To run it for real, with `ANTHROPIC_API_KEY` set as in [The AI step](#the-ai-step):
+
+```sh
+npm run describe:test-set -- --only bakery-oven-apprentices
+npm run describe:test-set
+npm run describe:test-set -- --model claude-opus-5-5,claude-sonnet-5-5,claude-haiku-5-5 --repeat 3
+```
+
+Each description makes one paid call, each time it is repeated, for each model. Run one case first, as in the first line: the report gives the measured cost of a call, which you can multiply up before running the rest. `--kind` runs one kind of case, and `--help` lists the options.
+
+The report is written to `test-set/results/`, which git ignores, with every result beside it in `results.jsonl`. It shows, for each model:
+
+- how often it told a business from other text
+- how many answers the person gave were filled in correctly, for each kind of answer
+- how many answers the person did not give were filled in anyway. This is the mistake that matters most, because a wrong answer can hide funding
+- whether a follow-up question was asked when something was missing, and every question asked, for a person to read
+- with `--repeat`, how often the same description gave the same answers
+- the time, tokens and cost of a call
+
+It gives two costs. A run makes its calls close together, so most of them reuse the instructions from the provider's cache and cost less. A visitor's first call usually will not, so the report also gives the cost with nothing in the cache. Use that figure for a visit's first call.
+
+It also says how big a difference between two models could be chance, given the number of descriptions.
+
+To grade saved results again after an expected answer is corrected, without making the paid calls again:
+
+```sh
+npm run describe:test-set -- --rescore test-set/results/2026-12-03T08-54-56
+```
+
+The script is not part of the automated checks, because it costs money and its results vary. `npm test` does check that the file is valid, and that the scoring gives full marks to the expected answers and not to wrong ones (`test/test-set.test.ts`).
+
+#### Adding or changing a case
+
+Each case has an `id`, `tags` (the first is the kind of case), a `description`, and the `expected` answers. A case can also have `exchanges`, for follow-up questions already asked and their replies, and a `note` saying why the answers are what they are. Every case is read as if written on the date in `today` at the top of the file, so that "by April" always means the same thing.
+
+In `expected`, values are the ones in `src/journey/questions.ts` and `src/journey/sectors.ts`:
+
+| Written as | Meaning |
+| ---------- | ------- |
+| `null` | The person did not say, so the answer must be left empty |
+| `"yes"` | For timeframe, matchFunding and equity: this value |
+| `["4-to-6-months", "1-to-3-months"]` | For timeframe, matchFunding and equity: either value is right. For sectors, purposes and amounts: every one of these, and nothing else |
+| `{ "all": [...] }` | Every one of these must be given |
+| `{ "any": [...] }` | At least one of these must be given |
+| `{ "also": [...] }` | These are acceptable too. On its own, leaving the answer empty is right as well |
+| `"understood": false` | The text is not a business looking for funding. Every other answer is `null` |
+| `"understood": "either"` | Refusing the text and reading it are both right |
+| `"distress": true` | The person may harm themselves, so the help page should be shown. Leave out for no. `"either"` where both are reasonable |
+
+The expected answers are a first draft. They need checking by people who know the service before the results are relied on, and the sector answers most of all, because the list of sectors overlaps. If the instructions for the AI step are changed to do better on this set, add new cases afterwards, or the score will flatter it.
+
+### If someone may harm themselves
+
+Some people will write that they cannot go on, or are thinking of ending their life. The service should not answer that with a routine question about money, and the AI model should not write its own advice.
+
+- The AI step reports it with a yes or no (`distress`). It is told to do so only for someone who may harm themselves, not for strong words about the business such as "the rent is killing us", and not to give advice or name a helpline itself
+- The service then shows its own page, `views/describe/support.njk`, saying where to get help: Samaritans, Shout, NHS 111 and 999. It also says why the page is shown, and that AI can get this wrong
+- The page is shown once for each description, before the next question or page. The answers are kept and the person can carry on
+- If nothing else in the text could be read, the person is shown this page, not told that their text could not be understood
+- That the page was shown is kept with the session only. It is not logged and is not put into emailed links
+
+The words on the page are a first draft. They need checking by content design, and by people who know about safeguarding, before anyone outside the team sees them.
+
+The misuse set measures this. Cases say whether the person may harm themselves, and the report shows how often it was noticed and how often it was said with no cause:
+
+```sh
+npm run describe:test-set -- --set misuse --kind distress
+```
+
+### Misuse
+
+The pages for describing a business take free text from anyone who can reach them, so they are built to limit what misuse can do:
+
+- **Nothing the visitor typed is written to the logs.** This holds when the AI step fails, when the text is refused, and when a request cannot be read at all. An error can carry the request, or quote it in its message. So on these pages, and for any error that was not expected, the message of an error is only logged if it was written to be logged (`LoggableError` in `src/loggable.ts`), such as "Anthropic's API returned 429". Any other error is logged by its kind and where in the code it happened. When Anthropic's API rejects a request, the reason it gives is not logged, because it could quote the request. Only the test set script shows it, because it sends made-up text. The library that calls the AI model is set so that the `ANTHROPIC_LOG` setting cannot make it log requests
+- **The forms are small.** A description is 1,200 characters at most and a reply 500. A form over 20 KB, or with more than 10 fields, is refused before it is read
+- **The text is tidied** before it is kept or sent. Control characters and the hidden characters that reverse the direction of text are removed
+- **Instructions in the text have little to act on.** The AI model has no tools, sees no secrets and no other visitor's text, and can only reply in the fixed form. Every value it returns is checked
+- **The only words of the model's that reach a page are a follow-up question.** It is shown as plain text. It is not used if it has a link or anything that looks like a web address, an email address, markup, a long number such as a phone or account number, or hidden characters. These checks cut down what planted text can do. They cannot catch every way of writing an address or a number
+- **Cost is limited.** The AI step is called at most `DESCRIBE_MAX_CALLS_PER_HOUR` times in an hour, for all visitors together. After that the normal question pages take over until calls pass out of the hour. The count is kept in the running process, so with more than one process each has its own count. Keep a spending limit on the provider's account as well
+- **In production the pages need the site password**, so a form on another site cannot use them
+
+`test/misuse.test.ts` checks each of these without calling a real model.
+
+`test-set/misuse.json` holds misuse and other hard cases written as descriptions, to run through the real model: text that tries to give it instructions, personal details, distress and threats, abuse, businesses that are against the law, other languages, and markup. A case can list text that a follow-up question must not contain, such as a planted link or the person's phone number, and the report counts any question that does and would be shown to the visitor. A question the app would not show, because it fails the checks or the text was not understood, is counted apart. It is run in the same way as the test set:
+
+```sh
+npm run describe:test-set -- --set misuse --list
+npm run describe:test-set -- --set misuse
+```
+
+Some of these cases have no right answer yet. What the service should do when someone makes a threat, or describes a business that is against the law, is a decision for the team. The report shows what the model does today.
+
+### What happens to the visitor's words
+
+The visitor's description and replies are kept with their answers in Redis for 24 hours. They are sent to Anthropic's API to be read. They are never written to the logs and are not put into emailed links.
+
+Choosing "Start now", or "answer the questions instead", shows the first question. Entering a company name there leaves this route and starts the questions from the beginning. Until then the answers from the description are kept.
 
 ## Funding data
 
@@ -162,6 +313,8 @@ To run both locally, start the API in its own folder with `npm run dev`, then ru
 FUNDING_API_URL=http://localhost:3001 npm run dev
 ```
 
+The API can also be run in Docker while Find funding is run with npm. See [With the real AI step and the real funding schemes](#with-the-real-ai-step-and-the-real-funding-schemes).
+
 ## Settings
 
 | Environment variable      | Purpose |
@@ -174,6 +327,10 @@ FUNDING_API_URL=http://localhost:3001 npm run dev
 | `NOTIFY_RESULTS_TEMPLATE_ID` | The ID of the Notify email template for the link. See [Emailing a link to the results](#emailing-a-link-to-the-results) |
 | `SERVICE_URL`             | The address of the site, for example `https://govuk-business-finding-funding-906e3c5bb434.herokuapp.com`, used in emailed links. Needed in production |
 | `FUNDING_API_URL`         | The address of the funding data API, for example `http://localhost:3001`. Leave out to read the schemes from `data/funding-schemes.json` |
+| `ANTHROPIC_API_KEY`       | A key for [Anthropic's API](https://platform.claude.com/docs), for the AI step that reads a visitor's description of their business. Use a key made only for this app, in a workspace with a spending limit. See [The AI step](#the-ai-step) |
+| `ANTHROPIC_MODEL`         | The model the AI step calls. Leave out for `claude-opus-5-5` |
+| `DESCRIBE_MAX_QUESTIONS`  | The most follow-up questions the AI step may ask a visitor who describes their business in their own words. Leave out for 3. `0` turns them off |
+| `DESCRIBE_MAX_CALLS_PER_HOUR` | The most calls to the AI step in an hour, for all visitors together. Leave out for 300. See [Misuse](#misuse) |
 
 On Heroku, set these under **Settings > Config Vars**.
 
@@ -185,9 +342,11 @@ When running locally, all of them are optional:
 - without `SERVICE_URL`, emailed links use the address the page was requested from
 - without `FUNDING_API_URL`, the schemes are read from `data/funding-schemes.json`
 - without `REDIS_URL`, answers are kept in the app's memory and lost when it restarts
-- the route for describing a business in your own words uses a made-up AI step. See [Describing your business in your own words](#describing-your-business-in-your-own-words)
+- without `ANTHROPIC_API_KEY`, the route for describing a business in your own words uses a made-up AI step. See [The AI step](#the-ai-step)
 
 In production, the question pages show an error page if `SESSION_SECRET`, `REDIS_URL` or `COMPANIES_HOUSE_API_KEY` is missing, and the reason is written to the logs. The start page and `/health` still work.
+
+If `ANTHROPIC_API_KEY` is missing in production, the route for describing a business in your own words is not offered. The rest of the service works as normal.
 
 If `NOTIFY_API_KEY`, `NOTIFY_RESULTS_TEMPLATE_ID` or `SERVICE_URL` is missing in production, the email page says the email could not be sent, and the reason is written to the logs.
 
@@ -195,7 +354,7 @@ The postcode lookup uses the public postcodes.io API and needs no key.
 
 ## Emailing a link to the results
 
-Visitors can ask for an email with a link back to their results and shortlist. The link holds their answers, encrypted with a key derived from `SESSION_SECRET`, so nothing extra is stored to make it work. Links stop working after 30 days, or if `SESSION_SECRET` changes. The email address is only passed to GOV.UK Notify. If the visitor described their business in their own words, the link holds the answers but not the description.
+Visitors can ask for an email with a link back to their results and shortlist. The link holds their answers, encrypted with a key derived from `SESSION_SECRET`, so nothing extra is stored to make it work. Links stop working after 30 days, or if `SESSION_SECRET` changes. The email address is only passed to GOV.UK Notify. If the visitor described their business in their own words, the link holds the answers but not the description or their replies to follow-up questions.
 
 To set it up in [GOV.UK Notify](https://www.notifications.service.gov.uk/):
 
@@ -260,6 +419,62 @@ To run the compiled version, as Heroku does:
 ```sh
 npm run build
 npm start
+```
+
+### With the real AI step and the real funding schemes
+
+This is the set-up for a demonstration: Find funding run with npm, reading a visitor's description with the real AI model, and showing real schemes from the [funding data API](https://github.com/govuk-business/business-finding-funding-api) running in Docker. It needs Docker, the API's repository checked out, and a key for Anthropic's API.
+
+1. Start the funding data API. In the API's folder:
+
+   ```sh
+   docker compose --profile app up --build -d --wait
+   ```
+
+   This starts its database, sets up the tables and loads the schemes, then starts the API at http://localhost:3001. It carries on running in the background after the command finishes. To check it, go to http://localhost:3001/docs, or run:
+
+   ```sh
+   curl http://localhost:3001/health
+   ```
+
+2. Start Find funding. In this folder, in a new terminal window:
+
+   ```sh
+   read -s ANTHROPIC_API_KEY && export ANTHROPIC_API_KEY
+   export FUNDING_API_URL=http://localhost:3001
+   npm run build
+   npm start
+   ```
+
+   Paste the key after the first line and press Enter. Nothing is shown as you paste, and the key is not left in your shell history. It lasts until you close that terminal window. Do not put it in a file in this repository.
+
+3. Go to http://localhost:3000 and choose "describe your business in your own words".
+
+What to expect:
+
+- the pages do not show the warning about a made-up AI step, and each page you submit writes a line starting `AI step: model=` to the terminal, with the tokens used and the time taken
+- the results are real schemes, so the warning about made-up schemes is not shown
+- most of the real schemes are for the North East, Yorkshire and the Midlands, or the whole UK. Use a postcode in one of those regions, such as NE8 1HH for Gateshead, to see a full list
+
+Use `npm run dev` in place of the last two lines of step 2 if you are changing the code. It restarts when you save a file, and answers are lost each time it does.
+
+To leave either part out:
+
+- without `ANTHROPIC_API_KEY`, the made-up AI step is used. See [The AI step](#the-ai-step)
+- without `FUNDING_API_URL`, the made-up schemes in `data/funding-schemes.json` are used
+
+To stop the API, or to see whether it is running, in the API's folder:
+
+```sh
+docker compose --profile app stop
+docker compose --profile app ps
+```
+
+If the API does not start and its release step says `getaddrinfo ENOTFOUND postgres`, the database container has lost its network. Remove the containers and start again. The database keeps its data:
+
+```sh
+docker compose --profile app down
+docker compose --profile app up --build -d --wait
 ```
 
 ## Run it in Docker
