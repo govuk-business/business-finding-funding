@@ -1,5 +1,5 @@
 import express, { type Request, type RequestHandler, type Router } from 'express'
-import { withoutDescription } from '../journey/answers'
+import { withoutOwnWords } from '../journey/answers'
 import { formatDate } from '../journey/format'
 import { CHECK_ANSWERS, canVisit, nextPath } from '../journey/steps'
 import { card, HEADINGS } from './format'
@@ -101,7 +101,8 @@ export function fundingRoutes ({ funding, session, resultsEmail }: FundingOption
 
   // Emails a link that brings back the answers and shortlist. The email
   // address is only passed to Notify, never stored. The link does not hold
-  // the visitor's description of their business.
+  // the visitor's description of their business, or their replies to
+  // follow-up questions.
   router.post('/save-results', async (req, res) => {
     const body = req.body as Record<string, unknown>
     const emailAddress = typeof body.email === 'string' ? body.email.trim() : ''
@@ -120,7 +121,7 @@ export function fundingRoutes ({ funding, session, resultsEmail }: FundingOption
 
     try {
       const expires = linkExpiry()
-      const token = encryptAnswers(withoutDescription(req.session.answers), resultsEmail.secret ?? '', expires)
+      const token = encryptAnswers(withoutOwnWords(req.session.answers), resultsEmail.secret ?? '', expires)
       const expiryDate = formatDate(expires.toISOString().slice(0, 10))
 
       await resultsEmail.notify.sendEmail({

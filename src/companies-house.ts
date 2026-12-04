@@ -1,6 +1,8 @@
 // Looks up companies using the Companies House public data API:
 // https://developer.company-information.service.gov.uk/
 
+import { LoggableError } from './loggable'
+
 export interface CompanySearchResult {
   number: string
   name: string
@@ -106,7 +108,7 @@ export class CompaniesHouseApi implements CompaniesHouse {
     })
 
     if (res.status === 404) return undefined
-    if (!res.ok) throw new Error(`Companies House returned ${res.status} for ${path.split('?')[0]}`)
+    if (!res.ok) throw new LoggableError(`Companies House returned ${res.status} for ${path.split('?')[0]}`)
     return await res.json()
   }
 }
@@ -162,6 +164,6 @@ export class FakeCompaniesHouse implements CompaniesHouse {
 // Used in production when COMPANIES_HOUSE_API_KEY is not set, so the
 // journey fails with a clear message in the logs instead of using made-up data.
 export const missingCompaniesHouse: CompaniesHouse = {
-  search: async () => { throw new Error('COMPANIES_HOUSE_API_KEY is not set') },
-  getCompany: async () => { throw new Error('COMPANIES_HOUSE_API_KEY is not set') }
+  search: async () => { throw new LoggableError('COMPANIES_HOUSE_API_KEY is not set') },
+  getCompany: async () => { throw new LoggableError('COMPANIES_HOUSE_API_KEY is not set') }
 }

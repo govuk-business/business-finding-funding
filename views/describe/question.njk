@@ -1,0 +1,33 @@
+{% extends "journey/layout.njk" %}
+
+{% from "govuk/components/character-count/macro.njk" import govukCharacterCount %}
+{% from "govuk/components/warning-text/macro.njk" import govukWarningText %}
+
+{# The question is worded by the AI step. It is shown as plain text. #}
+{% set title = question %}
+
+{% block page %}
+  {% if madeUp %}
+    {{ govukWarningText({ text: "This question comes from a made-up AI step. It is for building and testing the pages." }) }}
+  {% endif %}
+
+  <form method="post" action="/describe/question" novalidate>
+    {# Says which question this page shows, so that a reply from an old page is not read as the reply to a later question. #}
+    <input type="hidden" name="asked" value="{{ asked }}">
+    {{ govukCharacterCount({
+      label: { text: question, classes: "govuk-label--l", isPageHeading: true },
+      hint: { text: "AI wrote this question from your description. Do not include personal information, such as names or contact details." },
+      id: "reply",
+      name: "reply",
+      rows: 4,
+      maxlength: maxLength,
+      value: value,
+      errorMessage: error and { text: error.text }
+    }) }}
+
+    <div class="govuk-button-group">
+      {{ govukButton({ text: "Continue" }) }}
+      {{ govukButton({ text: "Skip this question", classes: "govuk-button--secondary", name: "skip", value: "yes" }) }}
+    </div>
+  </form>
+{% endblock %}

@@ -4,13 +4,16 @@ import express, { type Express, type NextFunction, type Request, type Response }
 import nunjucks from 'nunjucks'
 import { CompaniesHouseApi, FakeCompaniesHouse, missingCompaniesHouse, type CompaniesHouse } from './companies-house'
 import type { Config } from './config'
+import { AnthropicInterpreter } from './describe/anthropic'
 import type { Interpreter } from './describe/interpreter'
+import { limited } from './describe/limit'
 import { MadeUpInterpreter } from './describe/made-up'
 import { describeRoutes } from './describe/routes'
 import { fundingRoutes } from './funding/routes'
 import { fileFunding, FundingApi, type FundingSource } from './funding/source'
 import { info } from './info'
 import { journeyRoutes } from './journey/routes'
+import { loggableWithPlace } from './loggable'
 import { FakeNotify, missingNotify, NotifyApi, type Notify } from './notify'
 import { passwordProtection } from './password'
 import { PostcodesIo, type PostcodeLookup } from './postcodes'
@@ -37,9 +40,10 @@ export interface Services {
 // locally without API keys. Reads the funding schemes from the funding data
 // API when FUNDING_API_URL is set, sending FUNDING_API_TOKEN if there is
 // one, and from the data file otherwise. Keeps
-// answers in memory when running locally without Redis. Offers the route
-// for describing a business in your own words only when running locally,
-// with a made-up AI step, until the real one is built.
+// answers in memory when running locally without Redis. Reads descriptions
+// of a business with Anthropic's API when ANTHROPIC_API_KEY is set. Without
+// it, uses a made-up AI step when running locally, and does not offer that
+// route in production.
 export function createServices (config: Config): Services {
   let companiesHouse: CompaniesHouse
 
@@ -76,8 +80,13 @@ export function createServices (config: Config): Services {
 
   let interpreter: Interpreter | undefined
 
-  if (!config.production) {
-    console.warn('Describing a business in your own words uses a made-up AI step, which only looks for key words')
+  if (config.anthropicApiKey) {
+    interpreter = limited(
+      new AnthropicInterpreter({ apiKey: config.anthropicApiKey, model: config.anthropicModel }),
+      config.describeMaxCallsPerHour
+    )
+  } else if (!config.production) {
+    console.warn('ANTHROPIC_API_KEY is not set, so describing a business in your own words uses a made-up AI step, which only looks for key words')
     interpreter = new MadeUpInterpreter()
   }
 
@@ -90,6 +99,20 @@ function sessionSecret (config: Config): string | undefined {
   if (config.sessionSecret || config.production) return config.sessionSecret
   console.warn('SESSION_SECRET is not set, so answers will be lost when the app restarts')
   return crypto.randomBytes(32).toString('hex')
+}
+
+// The status and kind of a request that could not be read. Undefined for any
+// other error.
+function unreadableRequest (err: unknown): { status: number, type: string } | undefined {
+  const { status, type } = (err ?? {}) as { status?: unknown, type?: unknown }
+  if (typeof status !== 'number' || status < 400 || status >= 500) return undefined
+
+  // The form reader refused it, for example because it is too large or has
+  // too many fields.
+  if (typeof type === 'string' && /^[a-z.]+$/.test(type)) return { status, type }
+  // The address is not properly encoded, such as /saved-results/%E0%A4%A.
+  if (err instanceof URIError) return { status, type: 'address.malformed' }
+  return undefined
 }
 
 export function createApp (config: Config, services: Services = createServices(config)): Express {
@@ -157,7 +180,12 @@ export function createApp (config: Config, services: Services = createServices(c
   const answers = session({ store: services.sessions, secret, production: config.production })
   app.use(journeyRoutes({ ...services, session: answers }))
   if (services.interpreter) {
-    app.use(describeRoutes({ interpreter: services.interpreter, postcodes: services.postcodes, session: answers }))
+    app.use(describeRoutes({
+      interpreter: services.interpreter,
+      postcodes: services.postcodes,
+      session: answers,
+      maxQuestions: config.describeMaxQuestions
+    }))
   }
   app.use(fundingRoutes({
     funding: services.funding,
@@ -175,9 +203,20 @@ export function createApp (config: Config, services: Services = createServices(c
     res.status(404).render('404')
   })
 
+  // Only the kind of error and where in the code it happened are logged,
+  // because an error can carry or quote what the visitor sent. A form with
+  // too many fields, for example, comes with the whole request, and an
+  // address that cannot be decoded is quoted in the error's message. A
+  // message is only logged if it was written to be (see src/loggable.ts).
   app.use((err: unknown, req: Request, res: Response, _next: NextFunction) => {
-    console.error(err)
-    res.status(500).render('500')
+    const unreadable = unreadableRequest(err)
+
+    if (unreadable) {
+      console.warn(`A request could not be read: ${unreadable.status} ${unreadable.type}`)
+    } else {
+      console.error(loggableWithPlace(err))
+    }
+    res.status(unreadable?.status ?? 500).render('500')
   })
 
   return app
