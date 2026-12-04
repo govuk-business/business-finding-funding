@@ -13,6 +13,7 @@ test('config uses defaults when nothing is set', () => {
     notifyResultsTemplateId: undefined,
     serviceUrl: undefined,
     fundingApiUrl: undefined,
+    fundingApiToken: undefined,
     redisUrl: undefined,
     anthropicApiKey: undefined,
     anthropicModel: undefined,
@@ -33,6 +34,7 @@ test('config reads settings from the environment', () => {
       NOTIFY_RESULTS_TEMPLATE_ID: 'template',
       SERVICE_URL: 'https://www.example.gov.uk/',
       FUNDING_API_URL: 'https://funding-api.example.gov.uk/',
+      FUNDING_API_TOKEN: 'funding-token',
       REDIS_URL: 'rediss://user:secret@redis.example.com:6380',
       ANTHROPIC_API_KEY: 'anthropic-key',
       ANTHROPIC_MODEL: ' claude-haiku-5-5 ',
@@ -49,6 +51,7 @@ test('config reads settings from the environment', () => {
       notifyResultsTemplateId: 'template',
       serviceUrl: 'https://www.example.gov.uk',
       fundingApiUrl: 'https://funding-api.example.gov.uk',
+      fundingApiToken: 'funding-token',
       redisUrl: 'rediss://user:secret@redis.example.com:6380',
       anthropicApiKey: 'anthropic-key',
       anthropicModel: 'claude-haiku-5-5',
@@ -68,7 +71,7 @@ test('the most follow-up questions is a whole number, or 3 if it is not', () => 
 })
 
 test('empty settings count as not set', () => {
-  const config = loadConfig({ SITE_PASSWORD: '', SESSION_SECRET: '', COMPANIES_HOUSE_API_KEY: '', NOTIFY_API_KEY: '', SERVICE_URL: '', FUNDING_API_URL: '', REDIS_URL: '', ANTHROPIC_API_KEY: '', ANTHROPIC_MODEL: ' ' })
+  const config = loadConfig({ SITE_PASSWORD: '', SESSION_SECRET: '', COMPANIES_HOUSE_API_KEY: '', NOTIFY_API_KEY: '', SERVICE_URL: '', FUNDING_API_URL: '', FUNDING_API_TOKEN: '', REDIS_URL: '', ANTHROPIC_API_KEY: '', ANTHROPIC_MODEL: ' ' })
 
   assert.equal(config.sitePassword, undefined)
   assert.equal(config.sessionSecret, undefined)
@@ -76,6 +79,7 @@ test('empty settings count as not set', () => {
   assert.equal(config.notifyApiKey, undefined)
   assert.equal(config.serviceUrl, undefined)
   assert.equal(config.fundingApiUrl, undefined)
+  assert.equal(config.fundingApiToken, undefined)
   assert.equal(config.redisUrl, undefined)
   assert.equal(config.anthropicApiKey, undefined)
   assert.equal(config.anthropicModel, undefined)

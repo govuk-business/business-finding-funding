@@ -19,11 +19,15 @@ const CACHE_MS = 5 * 60 * 1000
 // Reads the schemes from the funding data API and keeps them for a few
 // minutes. If the API cannot be reached, the last copy is used, so a short
 // outage does not stop people seeing their results.
+//
+// Sends the token, when there is one, as a Bearer token. The token is never
+// written to the logs.
 export class FundingApi implements FundingSource {
   private cached?: { data: FundingData, fetchedAt: number }
 
   constructor (
     private readonly baseUrl: string,
+    private readonly token?: string,
     private readonly fetchFn: typeof fetch = fetch,
     private readonly now: () => number = Date.now
   ) {}
@@ -33,9 +37,12 @@ export class FundingApi implements FundingSource {
 
     try {
       const res = await this.fetchFn(`${this.baseUrl}/v1/schemes`, {
-        headers: { Accept: 'application/json' },
+        headers: { Accept: 'application/json', ...(this.token ? { Authorization: `Bearer ${this.token}` } : {}) },
         signal: AbortSignal.timeout(TIMEOUT_MS)
       })
+      if (res.status === 401) {
+        throw new LoggableError('The funding data API returned 401. Check that FUNDING_API_TOKEN is set to a token the API accepts')
+      }
       if (!res.ok) throw new LoggableError(`The funding data API returned ${res.status}`)
 
       const data = checkFunding(await res.json(), 'the funding data API')

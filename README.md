@@ -303,15 +303,18 @@ Which schemes are shown, and which are "most relevant", is decided in `src/fundi
 
 When `FUNDING_API_URL` is set, the schemes are read from the [funding data API](https://github.com/govuk-business/business-finding-funding-api) instead of `data/funding-schemes.json`.
 
+- The API needs a token before it will send the schemes. Set `FUNDING_API_TOKEN` to the token the API has been given for Find funding. It is sent in the `Authorization` header and is never written to the logs. See "Tokens" in the API's README, which also explains how to replace a token.
 - They are checked in the same way as the data file.
 - They are kept for 5 minutes before the API is asked again.
-- If the API cannot be reached, or sends schemes with problems, the last copy is used and a warning is written to the logs, so a short outage does not stop people seeing their results. If there is no earlier copy, the results page shows an error and the reason is written to the logs.
+- If the API cannot be reached, refuses the token, or sends schemes with problems, the last copy is used and a warning is written to the logs, so a short outage does not stop people seeing their results. If there is no earlier copy, the results page shows an error and the reason is written to the logs.
 
 To run both locally, start the API in its own folder with `npm run dev`, then run this in this folder:
 
 ```sh
 FUNDING_API_URL=http://localhost:3001 npm run dev
 ```
+
+Run locally like this, the API needs no token. To try the token, start the API with `API_TOKENS` set to a made-up value and add `FUNDING_API_TOKEN`, set to the same value, to the command above.
 
 The API can also be run in Docker while Find funding is run with npm. See [With the real AI step and the real funding schemes](#with-the-real-ai-step-and-the-real-funding-schemes).
 
@@ -327,6 +330,7 @@ The API can also be run in Docker while Find funding is run with npm. See [With 
 | `NOTIFY_RESULTS_TEMPLATE_ID` | The ID of the Notify email template for the link. See [Emailing a link to the results](#emailing-a-link-to-the-results) |
 | `SERVICE_URL`             | The address of the site, for example `https://govuk-business-finding-funding-906e3c5bb434.herokuapp.com`, used in emailed links. Needed in production |
 | `FUNDING_API_URL`         | The address of the funding data API, for example `http://localhost:3001`. Leave out to read the schemes from `data/funding-schemes.json` |
+| `FUNDING_API_TOKEN`       | The token the funding data API needs before it will send the schemes. Needed on Heroku. Keep it only in the config var, never in the repository |
 | `ANTHROPIC_API_KEY`       | A key for [Anthropic's API](https://platform.claude.com/docs), for the AI step that reads a visitor's description of their business. Use a key made only for this app, in a workspace with a spending limit. See [The AI step](#the-ai-step) |
 | `ANTHROPIC_MODEL`         | The model the AI step calls. Leave out for `claude-opus-5-5` |
 | `DESCRIBE_MAX_QUESTIONS`  | The most follow-up questions the AI step may ask a visitor who describes their business in their own words. Leave out for 3. `0` turns them off |
@@ -341,6 +345,7 @@ When running locally, all of them are optional:
 - without `NOTIFY_API_KEY`, no emails are sent. The link that would have been emailed is written to the terminal instead
 - without `SERVICE_URL`, emailed links use the address the page was requested from
 - without `FUNDING_API_URL`, the schemes are read from `data/funding-schemes.json`
+- without `FUNDING_API_TOKEN`, no token is sent, which works with an API running locally
 - without `REDIS_URL`, answers are kept in the app's memory and lost when it restarts
 - without `ANTHROPIC_API_KEY`, the route for describing a business in your own words uses a made-up AI step. See [The AI step](#the-ai-step)
 

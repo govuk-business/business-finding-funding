@@ -8,6 +8,7 @@ export interface Config {
   notifyResultsTemplateId?: string
   serviceUrl?: string
   fundingApiUrl?: string
+  fundingApiToken?: string
   redisUrl?: string
   anthropicApiKey?: string
   anthropicModel?: string
@@ -39,6 +40,8 @@ export function loadConfig (env: NodeJS.ProcessEnv = process.env): Config {
     // The funding data API, without a trailing slash. Leave out to use the
     // data file in this repository.
     fundingApiUrl: env.FUNDING_API_URL?.replace(/\/+$/, '') || undefined,
+    // The token the funding data API needs before it will send the schemes.
+    fundingApiToken: env.FUNDING_API_TOKEN || undefined,
     // Where visitors' answers are kept. Heroku Redis sets it.
     redisUrl: env.REDIS_URL || undefined,
     // For the AI step that reads a visitor's description of their business.

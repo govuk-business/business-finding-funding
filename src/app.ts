@@ -38,7 +38,8 @@ export interface Services {
 
 // Uses made-up Companies House data, and does not send emails, when running
 // locally without API keys. Reads the funding schemes from the funding data
-// API when FUNDING_API_URL is set, and from the data file otherwise. Keeps
+// API when FUNDING_API_URL is set, sending FUNDING_API_TOKEN if there is
+// one, and from the data file otherwise. Keeps
 // answers in memory when running locally without Redis. Reads descriptions
 // of a business with Anthropic's API when ANTHROPIC_API_KEY is set. Without
 // it, uses a made-up AI step when running locally, and does not offer that
@@ -66,7 +67,7 @@ export function createServices (config: Config): Services {
     notify = new FakeNotify(true)
   }
 
-  const funding = config.fundingApiUrl ? new FundingApi(config.fundingApiUrl) : fileFunding()
+  const funding = config.fundingApiUrl ? new FundingApi(config.fundingApiUrl, config.fundingApiToken) : fileFunding()
 
   let sessions: SessionStore | undefined
 
