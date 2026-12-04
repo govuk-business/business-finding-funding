@@ -5,6 +5,12 @@ import type { Area } from '../postcodes'
 // src/session.ts) and in emailed links, so keep it small: store option
 // values, not their labels.
 export interface Answers {
+  // Set when the visitor chose to describe their business in their own
+  // words. The Companies House questions are not asked on that route.
+  route?: 'describe'
+  // The visitor's own words. Kept with the session only, never in an emailed
+  // link (see withoutDescription).
+  description?: string
   companySearch?: string
   company?: Company
   companyConfirmed?: boolean
@@ -22,4 +28,12 @@ export interface Answers {
   equity?: string
   // Ids of the funding schemes the visitor has shortlisted.
   shortlist?: string[]
+}
+
+// The answers without the visitor's own words, for anything that leaves the
+// session, such as an emailed link.
+export function withoutDescription (answers: Answers): Answers {
+  const result = { ...answers }
+  delete result.description
+  return result
 }

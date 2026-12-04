@@ -6,6 +6,8 @@ It is written in [TypeScript](https://www.typescriptlang.org/) and built with [E
 
 It asks about the visitor's company, using Companies House, the local authority area they want funding in, and what they need the funding for. It then shows funding schemes that match, which they can add to a shortlist.
 
+A second route is being tried, where the visitor describes their business in their own words and an AI step fills in the answers. It is only offered when running locally for now. See [Describing your business in your own words](#describing-your-business-in-your-own-words).
+
 On Heroku it reads the funding schemes from the [funding data API](https://github.com/govuk-business/business-finding-funding-api), which publishes the schemes in TPX's One Platform schema workbook. Locally, and in the tests, it uses made-up schemes from its own data file. See [Funding data](#funding-data) and [Reading the schemes from the funding data API](#reading-the-schemes-from-the-funding-data-api).
 
 ## What it includes
@@ -13,6 +15,7 @@ On Heroku it reads the funding schemes from the [funding data API](https://githu
 | Path          | Purpose                                              |
 | ------------- | ---------------------------------------------------- |
 | `/`           | Start page                                           |
+| `/describe`   | Tell us about your business and what you need funding for. A second way in, only offered when the AI step is available. See [Describing your business in your own words](#describing-your-business-in-your-own-words) |
 | `/business-name` | What is your company called?                      |
 | `/select-business` | Choose the company from the Companies House search results |
 | `/confirm-business` | Check the company details                      |
@@ -56,6 +59,9 @@ Every response also sends an `X-Robots-Tag: noindex, nofollow` header so the sit
 | `src/journey/questions.ts` | The questions answered by choosing from a list: wording, options and error messages |
 | `src/journey/sectors.ts` | The sectors, and how they are suggested from SIC codes   |
 | `src/journey/routes.ts` | The Express routes for the question pages                 |
+| `src/describe/interpreter.ts` | What the AI step must do, and the checks on what it returns |
+| `src/describe/made-up.ts` | A made-up AI step that looks for key words, for running locally |
+| `src/describe/routes.ts` | The Express routes for the page where a visitor describes their business |
 | `src/funding/schemes.ts` | The format of the funding data, and the checks run on it when the app starts |
 | `src/funding/source.ts` | Where the schemes come from: the data file, or the funding data API |
 | `src/funding/match.ts` | The rules for which schemes to show and which are most relevant |
@@ -91,6 +97,28 @@ REDIS_URL=redis://localhost:6379 npm run dev
 The next page is always the first question that applies and has not been answered. This means the change links on the check answers page return there once any new questions have been answered, and answers to questions that stop applying are removed.
 
 As the service grows, keep its rules (for example, matching businesses to funding schemes) in their own modules, separate from the Express routes, so they can be tested and moved on their own.
+
+## Describing your business in your own words
+
+This is a proof of concept of a second route through the service. Instead of answering each question, the visitor describes their business and what they need funding for in one text box. An AI step reads the description and fills in the answers it can. The service then carries on as normal:
+
+- the postcode pages ask where the business is. A postcode in the description is looked up in the same way, never worked out by the AI step
+- the normal question pages ask for anything the description did not say
+- the check answers page shows what was filled in, and the visitor can change any of it
+- the same matching rules produce the same results page
+
+The AI step only fills in answers. It does not choose, rank or describe funding. Every answer it returns goes through the same checks as the question pages (`checkedAnswers` in `src/describe/interpreter.ts`), and an answer that fails is asked on its normal page. If the AI step fails, the normal question pages ask for everything.
+
+The Companies House questions are not asked on this route, because the matching rules do not use the company record.
+
+The real AI step is not built yet. Until it is:
+
+- when running locally, a made-up AI step is used (`src/describe/made-up.ts`). It only looks for a few key words and figures, such as "oven" or "£40,000", so the pages can be built and tested. The page says when it is in use. It is not a guide to what the real one will understand
+- in production, which includes Heroku, the route is not offered and `/describe` is not found
+
+The visitor's description is kept with their answers in Redis for 24 hours. It is never written to the logs and is not put into emailed links.
+
+Choosing "Start now", or "answer the questions instead", leaves this route and starts the questions from the beginning.
 
 ## Funding data
 
@@ -157,6 +185,7 @@ When running locally, all of them are optional:
 - without `SERVICE_URL`, emailed links use the address the page was requested from
 - without `FUNDING_API_URL`, the schemes are read from `data/funding-schemes.json`
 - without `REDIS_URL`, answers are kept in the app's memory and lost when it restarts
+- the route for describing a business in your own words uses a made-up AI step. See [Describing your business in your own words](#describing-your-business-in-your-own-words)
 
 In production, the question pages show an error page if `SESSION_SECRET`, `REDIS_URL` or `COMPANIES_HOUSE_API_KEY` is missing, and the reason is written to the logs. The start page and `/health` still work.
 
@@ -166,7 +195,7 @@ The postcode lookup uses the public postcodes.io API and needs no key.
 
 ## Emailing a link to the results
 
-Visitors can ask for an email with a link back to their results and shortlist. The link holds their answers, encrypted with a key derived from `SESSION_SECRET`, so nothing extra is stored to make it work. Links stop working after 30 days, or if `SESSION_SECRET` changes. The email address is only passed to GOV.UK Notify.
+Visitors can ask for an email with a link back to their results and shortlist. The link holds their answers, encrypted with a key derived from `SESSION_SECRET`, so nothing extra is stored to make it work. Links stop working after 30 days, or if `SESSION_SECRET` changes. The email address is only passed to GOV.UK Notify. If the visitor described their business in their own words, the link holds the answers but not the description.
 
 To set it up in [GOV.UK Notify](https://www.notifications.service.gov.uk/):
 

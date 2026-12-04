@@ -32,7 +32,7 @@ export interface Results {
   possibleFit: Scheme[]
 }
 
-const AMOUNT_BANDS: Record<string, [number, number]> = {
+export const AMOUNT_BANDS: Record<string, [number, number]> = {
   'up-to-10k': [0, 10_000],
   '10k-to-25k': [10_001, 25_000],
   '25k-to-50k': [25_001, 50_000],

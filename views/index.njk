@@ -31,6 +31,12 @@
       }) }}
 
       {{ govukButton({ text: "Start now", href: "/business-name", isStartButton: true }) }}
+
+      {% if describe %}
+        <h2 class="govuk-heading-m">Describe your business instead</h2>
+
+        <p class="govuk-body">You can <a class="govuk-link" href="/describe">describe your business in your own words</a> instead of answering each question. This is a trial that uses artificial intelligence (AI) to read your description.</p>
+      {% endif %}
     </div>
   </div>
 {% endblock %}
