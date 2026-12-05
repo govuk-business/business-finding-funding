@@ -10,6 +10,12 @@ A second route is being tried, where the visitor describes their business in the
 
 On Heroku it reads the funding schemes from the [funding data API](https://github.com/govuk-business/business-finding-funding-api), which publishes the schemes in TPX's One Platform schema workbook. Locally, and in the tests, it uses made-up schemes from its own data file. See [Funding data](#funding-data) and [Reading the schemes from the funding data API](#reading-the-schemes-from-the-funding-data-api).
 
+## Documentation
+
+New to this repository? Start with [Getting started](docs/getting-started.md). If you know Java and not TypeScript, [TypeScript and Node.js for Java developers](docs/typescript-for-java-developers.md) says what corresponds to what. The [Overview](docs/overview.md) explains how the website is put together.
+
+This README is the reference for settings, routes, the AI step and deployment.
+
 ## What it includes
 
 | Path          | Purpose                                              |
