@@ -63,6 +63,7 @@ test('any other error is logged without its details', async () => {
     sessions: {
       get: async () => undefined,
       set: async () => { throw Object.assign(new Error('The answers could not be saved'), { body: `companyName=${TYPED}`, answers: { companySearch: TYPED } }) },
+      delete: async () => {},
       check: async () => {}
     }
   })

@@ -133,6 +133,8 @@ Everything a visitor has told us is one object, `Answers`, defined in `src/journ
 - **In Redis** the answers are kept under that identifier for 24 hours from the last time they were read.
 - **On a laptop without Redis** they are kept in memory, and lost when the website restarts.
 
+The start page's links go to `/start` and `/start/describe`. These delete the answers and the cookie with `req.session.clear()` before the first question, so someone who starts again in the same browser, or the next person to use it, does not see earlier answers.
+
 Keep `Answers` small. Store the value of an option, not its label.
 
 The emailed link is different. It carries the answers inside the link itself, encrypted, so that it works after the 24 hours. It lasts 30 days. The visitor's own description of their business is left out of it.

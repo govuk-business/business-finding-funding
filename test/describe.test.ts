@@ -208,7 +208,7 @@ test('the description route is not offered without the AI step', async () => {
 test('the start page offers the description route', async () => {
   const b = browser()
 
-  assert.match(await (await b.get('/')).text(), /href="\/describe">describe your business in your own words<\/a>/)
+  assert.match(await (await b.get('/')).text(), /href="\/start\/describe">describe your business in your own words<\/a>/)
 
   const body = await (await b.get('/describe')).text()
   assert.match(body, /<title>Tell us about your business and what you need funding for – Find funding for your business – GOV.UK<\/title>/)

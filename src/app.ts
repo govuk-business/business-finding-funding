@@ -178,6 +178,15 @@ export function createApp (config: Config, services: Services = createServices(c
 
   const secret = sessionSecret(config)
   const answers = session({ store: services.sessions, secret, production: config.production })
+
+  // The start page's links begin again. Answers from an earlier visit are
+  // deleted first, so they are not shown to the next person who uses the
+  // same browser.
+  app.get(['/start', '/start/describe'], answers, async (req, res) => {
+    await req.session.clear()
+    res.redirect(req.path === '/start/describe' && services.interpreter ? '/describe' : '/business-name')
+  })
+
   app.use(journeyRoutes({ ...services, session: answers }))
   if (services.interpreter) {
     app.use(describeRoutes({
