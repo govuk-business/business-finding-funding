@@ -215,6 +215,7 @@ The [README](../README.md#deploy-to-heroku) has the detail.
 
 - **Keep rules out of routes.** A route reads the request, calls a function and renders a page. The rules for the journey and for matching are in their own files, where they can be tested and moved.
 - **Never log what a visitor typed.** An error's message can quote it. Only an error written to be logged, a `LoggableError`, has its message written. See `src/loggable.ts`.
+- **Do not let the browser keep answers.** Any route that uses the session is sent with `Cache-Control: no-store`, and its page asks the service again if the browser shows its own copy on Back. A box where a visitor types freely has `autocomplete: "off"`, so the browser does not put the text back. Put a new page that shows answers behind the session, and it gets the first two.
 - **Read settings in one place**, `src/config.ts`.
 - **Give every outside service an interface**, with a real version, a made-up one, and one that fails clearly.
 - **Use GOV.UK Frontend components** for pages, and follow the [GOV.UK Design System](https://design-system.service.gov.uk/) patterns: an error summary on every form, and "Error:" at the start of the page title when there is one.

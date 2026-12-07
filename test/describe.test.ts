@@ -214,7 +214,7 @@ test('the start page offers the description route', async () => {
   assert.match(body, /<title>Tell us about your business and what you need funding for – Find funding for your business – GOV.UK<\/title>/)
   assert.match(body, /We use artificial intelligence \(AI\) to read what you write/)
   assert.match(body, /Do not include personal information/)
-  assert.match(body, /<textarea[^>]*name="description"/)
+  assert.match(body, /<textarea[^>]*name="description"[^>]*autocomplete="off"/, 'the browser does not put an earlier description back on Back')
   assert.match(body, /href="\/" class="govuk-back-link"/)
   assert.match(body, /href="\/business-name">answer the questions instead/)
   assert.doesNotMatch(body, /made-up AI step/)
@@ -512,7 +512,7 @@ test('follow-up questions are asked one at a time, and the replies are read', as
   assert.match(body, /<title>What would you spend the money on\? – Find funding for your business – GOV.UK<\/title>/)
   assert.match(body, /<h1 class="govuk-label-wrapper">\s*<label class="govuk-label govuk-label--l" for="reply">\s*What would you spend the money on\?/)
   assert.match(body, /AI wrote this question from your description\. Do not include personal information/)
-  assert.match(body, /<textarea[^>]*name="reply"/)
+  assert.match(body, /<textarea[^>]*name="reply"[^>]*autocomplete="off"/, 'the browser does not put an earlier reply back on Back')
   assert.match(body, /name="skip"[^>]*>\s*Skip this question/)
   assert.match(body, /href="\/describe" class="govuk-back-link"/)
 
