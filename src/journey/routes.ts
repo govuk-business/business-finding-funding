@@ -59,9 +59,9 @@ export function journeyRoutes ({ companiesHouse, postcodes, session }: JourneyOp
   // ahead, or if their answers have been lost, for example after closing
   // the browser.
   router.use(JOURNEY_PATHS, session, express.urlencoded({ extended: false }), (req, res, next) => {
-    // "Start now" always means the question route, so its first page can be
-    // seen from the description route. Nothing changes until a company
-    // name is entered.
+    // "Answer the questions instead" on the description route leads here, so
+    // this page can be seen from the description route. Nothing changes
+    // until a company name is entered.
     if (req.baseUrl === '/business-name' && req.session.answers.route === 'describe') return next()
 
     if (canVisit(req.baseUrl, req.session.answers)) return next()

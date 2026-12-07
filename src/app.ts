@@ -1,6 +1,6 @@
 import crypto from 'node:crypto'
 import path from 'node:path'
-import express, { type Express, type NextFunction, type Request, type Response } from 'express'
+import express, { type Express, type NextFunction, type Request, type RequestHandler, type Response } from 'express'
 import nunjucks from 'nunjucks'
 import { CompaniesHouseApi, FakeCompaniesHouse, missingCompaniesHouse, type CompaniesHouse } from './companies-house'
 import type { Config } from './config'
@@ -182,10 +182,14 @@ export function createApp (config: Config, services: Services = createServices(c
   // The start page's links begin again. Answers from an earlier visit are
   // deleted first, so they are not shown to the next person who uses the
   // same browser.
-  app.get(['/start', '/start/describe'], answers, async (req, res) => {
-    await req.session.clear()
-    res.redirect(req.path === '/start/describe' && services.interpreter ? '/describe' : '/business-name')
-  })
+  function startAgain (firstPage: string): RequestHandler[] {
+    return [answers, async (req, res) => {
+      await req.session.clear()
+      res.redirect(firstPage)
+    }]
+  }
+  app.get('/start', startAgain('/business-name'))
+  app.get('/start/describe', startAgain(services.interpreter ? '/describe' : '/business-name'))
 
   app.use(journeyRoutes({ ...services, session: answers }))
   if (services.interpreter) {

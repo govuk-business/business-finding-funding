@@ -63,6 +63,10 @@ test('the link to describe your business deletes an earlier description', async 
   assert.doesNotMatch(await (await b.get('/describe')).text(), /bigger oven/)
 })
 
+test('the start links work with a slash on the end', async () => {
+  assertRedirect(await new Browser(server.baseUrl).get('/start/describe/'), '/describe')
+})
+
 test('beginning again with no earlier answers does not give out a cookie', async () => {
   const b = new Browser(server.baseUrl)
   assertRedirect(await b.get('/start'), '/business-name')
