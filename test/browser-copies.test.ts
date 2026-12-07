@@ -39,6 +39,13 @@ test('every page with answers on it tells the browser not to keep it, and asks a
   }
 })
 
+test('the company name box is not filled in again by the browser', async () => {
+  // The first question is shown even with no answers, so it is the one
+  // page a browser could put an earlier company name back into on Back.
+  const body = await (await new Browser(server.baseUrl).get('/business-name')).text()
+  assert.match(body, /<input[^>]*name="companyName"[^>]*autocomplete="off"/)
+})
+
 test('pages shown after a form is sent, and redirects, are not kept either', async () => {
   const b = new Browser(server.baseUrl)
 
