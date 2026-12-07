@@ -53,10 +53,12 @@ export function startRoutes ({ session, describe, choice }: StartOptions): Route
 
   // How do you want to tell us about your business?
 
-  router.use(HOW_TO_START, session, express.urlencoded({ extended: false }), (req, res, next) => {
-    if (asking) return next()
-    res.redirect(FIRST_QUESTION)
-  })
+  if (!asking) {
+    router.all(HOW_TO_START, (req, res) => { res.redirect(FIRST_QUESTION) })
+    return router
+  }
+
+  router.use(HOW_TO_START, session, express.urlencoded({ extended: false }))
 
   // Shows the route already taken, for a visitor who comes back with the
   // back link. Nothing is saved until they answer the first page of it.

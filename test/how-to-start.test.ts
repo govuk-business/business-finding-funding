@@ -60,7 +60,7 @@ test('"Start now" deletes earlier answers, then asks how to start, with nothing 
   assertRedirect(await b.get('/start'), '/how-to-start')
   assert.doesNotMatch(await (await b.get('/describe')).text(), /bigger oven/)
 
-  const body = await (await browser().get('/how-to-start')).text()
+  const body = await (await b.get('/how-to-start')).text()
   assert.match(body, /<title>How do you want to tell us about your business\? – Find funding for your business – GOV.UK<\/title>/)
   assert.match(body, /<h1 class="govuk-fieldset__heading">\s*How do you want to tell us about your business\?/)
   assert.match(body, /value="questions"/)
@@ -119,6 +119,7 @@ test('with the choice turned off, the start page is as before', async () => {
     assert.match(await (await b.get('/')).text(), /href="\/start\/describe">describe your business in your own words/)
     assertRedirect(await b.get('/start'), '/business-name')
     assertRedirect(await b.get('/how-to-start'), '/business-name')
+    assertRedirect(await b.post('/how-to-start', { route: 'describe' }), '/business-name')
     assert.match(await (await b.get('/business-name')).text(), /href="\/" class="govuk-back-link"/)
     assert.match(await (await b.get('/describe')).text(), /href="\/" class="govuk-back-link"/)
   } finally {
