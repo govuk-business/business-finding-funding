@@ -10,6 +10,8 @@ interface DescribeOptions {
   interpreter: Interpreter
   postcodes: PostcodeLookup
   session: RequestHandler
+  // Where the back link on the description page goes.
+  startPage?: string
   // The most follow-up questions to ask. 0 turns them off.
   maxQuestions: number
 }
@@ -64,14 +66,14 @@ function shownAs (answers: Answers): string | undefined {
 // The visitor's description and replies are never written to the logs. When
 // something fails, only a message written to be logged is used (see
 // src/loggable.ts), because any other error's message could quote them.
-export function describeRoutes ({ interpreter, postcodes, session, maxQuestions }: DescribeOptions): Router {
+export function describeRoutes ({ interpreter, postcodes, session, startPage = '/', maxQuestions }: DescribeOptions): Router {
   const router = express.Router()
 
   router.use(DESCRIBE, session, express.urlencoded(FORM))
 
   function descriptionPage (value: string | undefined, error?: string): object {
     return {
-      backLink: '/',
+      backLink: startPage,
       maxLength: MAX_DESCRIPTION_LENGTH,
       madeUp: interpreter.madeUp,
       value,

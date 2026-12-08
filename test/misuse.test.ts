@@ -175,7 +175,7 @@ test('an error that is not about the request is logged by its kind and where it 
   let failure = new Error('failed')
   const broken = await startServer({}, {
     interpreter,
-    sessions: { get: async () => undefined, set: async () => { throw failure }, check: async () => {} }
+    sessions: { get: async () => undefined, set: async () => { throw failure }, delete: async () => {}, check: async () => {} }
   })
   const submit = async (): Promise<{ status: number, lines: string[] }> => {
     let res: Response | undefined

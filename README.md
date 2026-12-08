@@ -341,6 +341,7 @@ The API can also be run in Docker while Find funding is run with npm. See [With 
 | `ANTHROPIC_MODEL`         | The model the AI step calls. Leave out for `claude-opus-5-5` |
 | `DESCRIBE_MAX_QUESTIONS`  | The most follow-up questions the AI step may ask a visitor who describes their business in their own words. Leave out for 3. `0` turns them off |
 | `DESCRIBE_MAX_CALLS_PER_HOUR` | The most calls to the AI step in an hour, for all visitors together. Leave out for 300. See [Misuse](#misuse) |
+| `START_CHOICE`            | `true` asks visitors, after "Start now", whether to answer the questions or describe their business in their own words, instead of offering the second as a link on the start page. For comparing the two in user research. Leave out for the link |
 
 On Heroku, set these under **Settings > Config Vars**.
 
