@@ -151,6 +151,12 @@ export function session ({ store, secret, production }: SessionOptions): Request
   const cookieOptions = { httpOnly: true, sameSite: 'lax', secure: production } as const
 
   return async (req, res, next) => {
+    // Every page that reads the answers may show them, so the browser is
+    // told not to keep a copy. Otherwise its Back button could show them
+    // after the visitor has started again, or to the next person to use it.
+    res.set('Cache-Control', 'no-store')
+    res.locals.showsAnswers = true
+
     let id = sessionId(readCookie(req, COOKIE_NAME), key)
 
     req.session = {
