@@ -151,7 +151,10 @@ test('a link that does not work says so', async () => {
   const res = await new Browser(server.baseUrl).get('/saved-results/not-a-real-link')
 
   assert.equal(res.status, 404)
-  assert.match(await res.text(), /This link has expired or does not work/)
+  const body = await res.text()
+  assert.match(body, /This link has expired or does not work/)
+  // Begins again, so earlier answers in the same browser are not shown.
+  assert.match(body, /href="\/start">Answer the questions again/)
 })
 
 test('if the email cannot be sent, the visitor is told', async () => {

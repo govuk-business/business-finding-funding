@@ -108,6 +108,8 @@ flowchart TD
     results --> email[Email a link to the results]
 ```
 
+When `START_CHOICE` is `true`, "Start now" leads to a page that asks "How do you want to tell us about your business?", and the start page no longer has the link to the description route. The two routes are then equal choices. Each choice is written to the log as `How to start: questions` or `How to start: describe`, so they can be counted. The page is in `src/start.ts`, with the `/start` routes.
+
 Some questions only apply to some businesses. A business that wants funding for premises is asked where they are, and one that cannot match funding is asked about equity.
 
 ### One rule decides the next page
@@ -132,6 +134,8 @@ Everything a visitor has told us is one object, `Answers`, defined in `src/journ
 - **In the browser** there is one cookie, holding a random identifier and a signature. It holds no answers.
 - **In Redis** the answers are kept under that identifier for 24 hours from the last time they were read.
 - **On a laptop without Redis** they are kept in memory, and lost when the website restarts.
+
+The start page's links go to `/start` and `/start/describe`. These delete the answers and the cookie with `req.session.clear()` before the first question, so someone who starts again in the same browser, or the next person to use it, does not see earlier answers.
 
 Keep `Answers` small. Store the value of an option, not its label.
 

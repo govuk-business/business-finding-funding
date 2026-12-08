@@ -17,6 +17,9 @@ const SESSION_SECONDS = SESSION_HOURS * 60 * 60
 export interface Session {
   answers: Answers
   save: (answers: Answers) => Promise<void>
+  // Deletes the answers and the cookie, so the next visitor to use the
+  // browser cannot see them.
+  clear: () => Promise<void>
 }
 
 declare global {
@@ -32,6 +35,7 @@ export interface SessionStore {
   // undefined if there are none.
   get: (id: string) => Promise<Answers | undefined>
   set: (id: string, answers: Answers) => Promise<void>
+  delete: (id: string) => Promise<void>
   // Throws an error if the answers cannot be read or saved.
   check: () => Promise<void>
 }
@@ -74,6 +78,10 @@ export function redisStore (url: string, { keyPrefix = 'session:' } = {}): Sessi
       await connected
       await client.set(id, JSON.stringify(answers), { expiration: { type: 'EX', value: SESSION_SECONDS } })
     },
+    async delete (id) {
+      await connected
+      await client.del(id)
+    },
     async check () {
       await connected
       await client.ping()
@@ -106,6 +114,10 @@ export class MemoryStore implements SessionStore {
     this.sessions.set(id, { answers: JSON.stringify(answers), expires: this.now() + SESSION_SECONDS * 1000 })
   }
 
+  async delete (id: string): Promise<void> {
+    this.sessions.delete(id)
+  }
+
   async check (): Promise<void> {}
 }
 
@@ -136,6 +148,8 @@ export function session ({ store, secret, production }: SessionOptions): Request
   const key = secret
   const sessions = store
 
+  const cookieOptions = { httpOnly: true, sameSite: 'lax', secure: production } as const
+
   return async (req, res, next) => {
     let id = sessionId(readCookie(req, COOKIE_NAME), key)
 
@@ -145,13 +159,16 @@ export function session ({ store, secret, production }: SessionOptions): Request
         this.answers = answers
         if (!id) {
           id = crypto.randomBytes(32).toString('base64url')
-          res.cookie(COOKIE_NAME, `${id}.${sign(id, key)}`, {
-            httpOnly: true,
-            sameSite: 'lax',
-            secure: production
-          })
+          res.cookie(COOKIE_NAME, `${id}.${sign(id, key)}`, cookieOptions)
         }
         await sessions.set(id, answers)
+      },
+      async clear () {
+        this.answers = {}
+        if (!id) return
+        await sessions.delete(id)
+        res.clearCookie(COOKIE_NAME, cookieOptions)
+        id = undefined
       }
     }
     next()

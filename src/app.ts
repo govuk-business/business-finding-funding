@@ -18,6 +18,7 @@ import { FakeNotify, missingNotify, NotifyApi, type Notify } from './notify'
 import { passwordProtection } from './password'
 import { PostcodesIo, type PostcodeLookup } from './postcodes'
 import { MemoryStore, redisStore, session, type SessionStore } from './session'
+import { asksHowToStart, startPage, startRoutes } from './start'
 
 const govukFrontendDist = path.join(path.dirname(require.resolve('govuk-frontend/package.json')), 'dist')
 
@@ -172,18 +173,26 @@ export function createApp (config: Config, services: Services = createServices(c
     res.json(info())
   })
 
+  const describe = Boolean(services.interpreter)
+  const start = { describe, choice: config.startChoice }
+
+  // When visitors are asked how they want to start, the choice is not also
+  // offered on the start page.
   app.get('/', (req, res) => {
-    res.render('index', { describe: Boolean(services.interpreter) })
+    res.render('index', { describe: describe && !asksHowToStart(start) })
   })
 
   const secret = sessionSecret(config)
   const answers = session({ store: services.sessions, secret, production: config.production })
-  app.use(journeyRoutes({ ...services, session: answers }))
+
+  app.use(startRoutes({ ...start, session: answers }))
+  app.use(journeyRoutes({ ...services, session: answers, startPage: startPage(start) }))
   if (services.interpreter) {
     app.use(describeRoutes({
       interpreter: services.interpreter,
       postcodes: services.postcodes,
       session: answers,
+      startPage: startPage(start),
       maxQuestions: config.describeMaxQuestions
     }))
   }

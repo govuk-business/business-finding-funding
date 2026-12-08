@@ -11,6 +11,8 @@ interface JourneyOptions {
   companiesHouse: CompaniesHouse
   postcodes: PostcodeLookup
   session: RequestHandler
+  // Where the back link on the first question goes.
+  startPage?: string
 }
 
 const MAX_SEARCH_LENGTH = 160
@@ -52,16 +54,16 @@ function withArea (answers: Answers, area: Area | undefined): Answers {
   return { ...answers, area, areaConfirmed: false, premisesInArea: undefined }
 }
 
-export function journeyRoutes ({ companiesHouse, postcodes, session }: JourneyOptions): Router {
+export function journeyRoutes ({ companiesHouse, postcodes, session, startPage = '/' }: JourneyOptions): Router {
   const router = express.Router()
 
   // Every page sends the visitor to the right question if they have skipped
   // ahead, or if their answers have been lost, for example after closing
   // the browser.
   router.use(JOURNEY_PATHS, session, express.urlencoded({ extended: false }), (req, res, next) => {
-    // "Start now" always means the question route, so its first page can be
-    // seen from the description route. Nothing changes until a company
-    // name is entered.
+    // "Answer the questions instead" on the description route leads here, so
+    // this page can be seen from the description route. Nothing changes
+    // until a company name is entered.
     if (req.baseUrl === '/business-name' && req.session.answers.route === 'describe') return next()
 
     if (canVisit(req.baseUrl, req.session.answers)) return next()
@@ -75,7 +77,7 @@ export function journeyRoutes ({ companiesHouse, postcodes, session }: JourneyOp
   // What is your company called?
 
   router.get('/business-name', (req, res) => {
-    res.render('journey/business-name', { backLink: '/', value: req.session.answers.companySearch })
+    res.render('journey/business-name', { backLink: startPage, value: req.session.answers.companySearch })
   })
 
   router.post('/business-name', async (req, res) => {
@@ -86,7 +88,7 @@ export function journeyRoutes ({ companiesHouse, postcodes, session }: JourneyOp
     else if (value.length > MAX_SEARCH_LENGTH) error = `Company name must be ${MAX_SEARCH_LENGTH} characters or less`
 
     if (error) {
-      return res.status(400).render('journey/business-name', { backLink: '/', value, error: { text: error, href: '#companyName' } })
+      return res.status(400).render('journey/business-name', { backLink: startPage, value, error: { text: error, href: '#companyName' } })
     }
 
     // Entering a company name leaves the description route. The answers
