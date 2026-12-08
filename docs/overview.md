@@ -108,6 +108,8 @@ flowchart TD
     results --> email[Email a link to the results]
 ```
 
+When `START_CHOICE` is `true`, "Start now" leads to a page that asks "How do you want to tell us about your business?", and the start page no longer has the link to the description route. The two routes are then equal choices. Each choice is written to the log as `How to start: questions` or `How to start: describe`, so they can be counted. The page is in `src/start.ts`, with the `/start` routes.
+
 Some questions only apply to some businesses. A business that wants funding for premises is asked where they are, and one that cannot match funding is asked about equity.
 
 ### One rule decides the next page

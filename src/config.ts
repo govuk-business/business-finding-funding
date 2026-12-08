@@ -14,6 +14,7 @@ export interface Config {
   anthropicModel?: string
   describeMaxQuestions: number
   describeMaxCallsPerHour: number
+  startChoice: boolean
 }
 
 const DESCRIBE_MAX_QUESTIONS = 3
@@ -54,6 +55,11 @@ export function loadConfig (env: NodeJS.ProcessEnv = process.env): Config {
     describeMaxQuestions: count(env.DESCRIBE_MAX_QUESTIONS, DESCRIBE_MAX_QUESTIONS),
     // The most calls to the AI step in an hour, for all visitors together,
     // so that a mistake or misuse cannot run up cost.
-    describeMaxCallsPerHour: count(env.DESCRIBE_MAX_CALLS_PER_HOUR, DESCRIBE_MAX_CALLS_PER_HOUR)
+    describeMaxCallsPerHour: count(env.DESCRIBE_MAX_CALLS_PER_HOUR, DESCRIBE_MAX_CALLS_PER_HOUR),
+    // "true" asks visitors, after "Start now", whether to answer the
+    // questions or describe their business, instead of offering the
+    // description route as a link on the start page. For comparing the two
+    // in user research. Only used when the description route is offered.
+    startChoice: env.START_CHOICE?.trim() === 'true'
   }
 }
