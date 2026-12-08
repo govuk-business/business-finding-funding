@@ -7,7 +7,7 @@
 
 # Stage: base image, shared by the other stages. Pinned to an exact version
 # and digest. Dependabot keeps it up to date (see .github/dependabot.yml).
-FROM node:24.22.3-alpine3.24@sha256:116b800c3754b440ee0aa3ed2f20f5bf3d99a554bfd9adeea09ea8017f6e85f5 AS base
+FROM node:24.23.0-alpine3.24@sha256:da569d43a16b0fb87cfd57abdbf55e8bf7175a19683ebca4328bbddb68061a4c AS base
 
 ARG BUILD_NUMBER
 ARG GIT_REF
