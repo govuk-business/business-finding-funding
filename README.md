@@ -342,7 +342,7 @@ The API can also be run in Docker while Find funding is run with npm. See [With 
 | `ANTHROPIC_MODEL`         | The model the AI step calls. Leave out for `claude-opus-5-5` |
 | `DESCRIBE_MAX_QUESTIONS`  | The most follow-up questions the AI step may ask a visitor who describes their business in their own words. Leave out for 3. `0` turns them off |
 | `DESCRIBE_MAX_CALLS_PER_HOUR` | The most calls to the AI step in an hour, for all visitors together. Leave out for 300. See [Misuse](#misuse) |
-| `LOG_FORMAT`              | `json` or `text`. Leave out for JSON in production and text locally. See [Logs](#logs) |
+| `LOG_FORMAT`              | `json` or `text`. Leave out for JSON in production and text locally. Requests are only logged in JSON. See [Logs](#logs) |
 | `START_CHOICE`            | `true` asks visitors, after "Start now", whether to answer the questions or describe their business in their own words, instead of offering the second as a link on the start page. For comparing the two in user research. Leave out for the link |
 
 On Heroku, set these under **Settings > Config Vars**.
@@ -375,8 +375,8 @@ In the JSON format there is **one line for each request**, with:
 | Field | What it holds |
 | ----- | ------------- |
 | `http.request.id` | The request's identifier, also on every other line logged during the request. Taken from the `X-Request-Id` header, which Heroku's router sends, or made up. Sent back in the same header, and passed to the funding data API, so the API's line for the call can be found |
-| `http.request.method`, `url.path` | The method, and the page as its route, such as `/saved-results/:token`. An address that matches no page is logged as `(no page)` |
-| `http.response.status_code` | The status the page answered with |
+| `http.request.method`, `url.path` | The method, and the page as its route, such as `/saved-results/:token`. A request that ended before reaching a page is logged as `(no page)`: an address that matches no page, a redirect from the password page or from a page that needs answers first, or a form too large to read |
+| `http.response.status_code` | The status the page answered with. Missing for a request the visitor gave up on, which is logged as `aborted`, with `event.outcome` set to `unknown` |
 | `event.duration` | How long the app took, in nanoseconds |
 
 For example:

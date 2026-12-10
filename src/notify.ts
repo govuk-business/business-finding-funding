@@ -2,6 +2,7 @@
 // https://docs.notifications.service.gov.uk/rest-api.html
 import crypto from 'node:crypto'
 import { log } from './log'
+import { LoggableError } from './loggable'
 
 export interface Email {
   templateId: string
@@ -20,6 +21,13 @@ const TIMEOUT_MS = 5000
 export class NotifyError extends Error {
   constructor (readonly status: number, readonly errors: Array<{ error?: string, message?: string }>) {
     super(`GOV.UK Notify returned ${status}: ${errors.map((e) => `${e.error}: ${e.message}`).join('; ')}`)
+  }
+
+  // What to write to the logs: the status and Notify's error codes, such as
+  // BadRequestError, but not its messages, which could quote what was sent.
+  get loggable (): string {
+    const codes = this.errors.map((e) => typeof e.error === 'string' && /^\w{1,40}$/.test(e.error) ? e.error : 'error')
+    return `GOV.UK Notify returned ${this.status}${codes.length > 0 ? `: ${codes.join(', ')}` : ''}`
   }
 
   // Trial mode only allows emails to the Notify team and its guest list.
@@ -58,7 +66,7 @@ export class NotifyApi implements Notify {
   }
 
   async sendEmail ({ templateId, emailAddress, personalisation }: Email): Promise<void> {
-    if (!templateId) throw new Error('There is no GOV.UK Notify template ID. Set NOTIFY_RESULTS_TEMPLATE_ID')
+    if (!templateId) throw new LoggableError('There is no GOV.UK Notify template ID. Set NOTIFY_RESULTS_TEMPLATE_ID')
 
     const res = await this.fetchFn(`${this.baseUrl}/v2/notifications/email`, {
       method: 'POST',
@@ -91,5 +99,5 @@ export class FakeNotify implements Notify {
 // Used in production when NOTIFY_API_KEY is not set, so the reason is clear
 // in the logs.
 export const missingNotify: Notify = {
-  sendEmail: async () => { throw new Error('NOTIFY_API_KEY is not set') }
+  sendEmail: async () => { throw new LoggableError('NOTIFY_API_KEY is not set') }
 }

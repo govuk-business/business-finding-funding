@@ -28,6 +28,13 @@ function count (value: string | undefined, fallback: number): number {
   return value !== undefined && /^\d+$/.test(value.trim()) ? Number(value) : fallback
 }
 
+// "json" or "text" as asked for, or JSON in production and text otherwise.
+function logFormat (env: NodeJS.ProcessEnv): LogFormat {
+  const asked = env.LOG_FORMAT?.trim()
+  if (asked === 'json' || asked === 'text') return asked
+  return env.NODE_ENV === 'production' ? 'json' : 'text'
+}
+
 // All settings come from environment variables, read in one place, so the
 // app can move between hosting platforms without code changes.
 export function loadConfig (env: NodeJS.ProcessEnv = process.env): Config {
@@ -66,8 +73,6 @@ export function loadConfig (env: NodeJS.ProcessEnv = process.env): Config {
     startChoice: env.START_CHOICE?.trim() === 'true',
     // How logs are written: "json" (one JSON object to a line, for a log
     // service to search) or "text". JSON in production unless set.
-    logFormat: env.LOG_FORMAT === 'json' || env.LOG_FORMAT === 'text'
-      ? env.LOG_FORMAT
-      : env.NODE_ENV === 'production' ? 'json' : 'text'
+    logFormat: logFormat(env)
   }
 }

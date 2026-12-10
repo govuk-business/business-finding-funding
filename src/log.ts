@@ -88,10 +88,17 @@ const PLAIN_ID = /^[A-Za-z0-9._-]{1,128}$/
 //
 // The page is logged as its route, such as /saved-results/:token, never the
 // address as sent, because an address can hold a token or something a
-// visitor typed. For the same reason the query string is never logged. An
-// address that matches no page is logged as "(no page)". Nor is the visitor's
-// IP address logged, as it is personal data: Heroku's router logs it, and its
-// request_id matches ours.
+// visitor typed. For the same reason the query string is never logged. A
+// request that ended before reaching a page is logged as "(no page)": an
+// address that matches no page, but also a redirect from the password page or
+// from a page that needs answers first, and a form too large to read. Only the
+// route is used, not req.baseUrl, which holds the address as sent: every
+// router is mounted at "/", and a router must never be mounted at an address
+// with a parameter in it. Nor is the visitor's IP address logged, as it is
+// personal data: Heroku's router logs it, and its request_id matches ours.
+//
+// A request the visitor gave up on, or that the platform cut off, has no
+// status, so it is logged as "aborted" without one.
 //
 // Files under /assets and health checks are only logged when they fail. In
 // the text format, used locally, requests are not logged at all.
@@ -105,23 +112,33 @@ export function requestLog (req: Request, res: Response, next: NextFunction): vo
   const started = process.hrtime.bigint()
   res.set('X-Request-Id', requestId)
 
-  res.on('finish', () => {
-    if (format !== 'json') return
+  let logged = false
+  const logRequest = (): void => {
+    if (logged || format !== 'json') return
+    logged = true
+    const finished = res.writableFinished
     const status = res.statusCode
-    if (status < 400 && (req.originalUrl.startsWith('/assets/') || req.originalUrl === '/health')) return
+    // The address as sent, without its query string. Not req.path, which is
+    // shortened while a file under /assets is being sent.
+    const address = req.originalUrl.split('?')[0]
+    if (finished && status < 400 && (address.startsWith('/assets/') || address === '/health')) return
 
     const route = req.route?.path
-    const page = typeof route === 'string' ? `${req.baseUrl}${route}` : '(no page)'
+    const page = typeof route === 'string' ? route : '(no page)'
     const duration = Number(process.hrtime.bigint() - started)
+    const outcome = finished ? `${status}` : 'aborted'
     withRequestId(requestId, () => {
-      log.info(`${req.method} ${page} ${status} in ${Math.round(duration / 1e6)} ms`, {
+      log.info(`${req.method} ${page} ${outcome} in ${Math.round(duration / 1e6)} ms`, {
         'http.request.method': req.method,
         'url.path': page,
-        'http.response.status_code': status,
+        'http.response.status_code': finished ? status : undefined,
+        'event.outcome': finished ? undefined : 'unknown',
         'event.duration': duration
       })
     })
-  })
+  }
+  res.on('finish', logRequest)
+  res.on('close', logRequest)
 
   withRequestId(requestId, next)
 }

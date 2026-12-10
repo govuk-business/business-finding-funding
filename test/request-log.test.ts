@@ -4,7 +4,9 @@ import { FundingApi } from '../src/funding/source'
 import { loadFunding } from '../src/funding/schemes'
 import { loadConfig } from '../src/config'
 import { setLogFormat, withRequestId } from '../src/log'
-import { startServer, type TestServer } from './helpers'
+import { NotifyError, missingNotify, type Notify } from '../src/notify'
+import { MemoryStore } from '../src/session'
+import { answerEverything, Browser, startServer, type TestServer } from './helpers'
 
 // The request log: one JSON line for each request, in production's format.
 // It must never hold anything a visitor typed, a token in an address, a
@@ -47,8 +49,16 @@ async function requestLines (expected = 1): Promise<Array<Record<string, any>>> 
   return found()
 }
 
-function get (path: string, headers: Record<string, string> = {}): Promise<Response> {
-  return fetch(`${server.baseUrl}${path}`, { headers, redirect: 'manual' })
+// Reads the whole response, so the app has finished with the request before
+// the test looks at the logs.
+async function get (path: string, headers: Record<string, string> = {}, base = server.baseUrl): Promise<Response> {
+  const res = await fetch(`${base}${path}`, { headers, redirect: 'manual' })
+  await res.arrayBuffer()
+  return res
+}
+
+function parsed (): Array<Record<string, any>> {
+  return lines.map((line) => JSON.parse(line))
 }
 
 test('each page request is logged as one JSON line, with its identifier', async () => {
@@ -125,11 +135,12 @@ test('a request identifier that is not a plain identifier is replaced, and one i
 
 test('other lines logged during a request carry its identifier', async () => {
   const fields = Array.from({ length: 2000 }, (_, i) => `field${i}=x`).join('&')
-  await fetch(`${server.baseUrl}/business-name`, {
+  const res = await fetch(`${server.baseUrl}/business-name`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'X-Request-Id': 'too-many-fields' },
     body: fields
   })
+  await res.arrayBuffer()
 
   await requestLines()
   const warning = lines.map((line) => JSON.parse(line)).find((line) => line.log.level === 'WARN')
@@ -154,7 +165,7 @@ test('requests are not logged in the text format, which is used locally', async 
   setLogFormat('text')
   await get('/')
 
-  await requestLines(0)
+  await new Promise((resolve) => setTimeout(resolve, 200))
   assert.deepEqual(lines, [])
 })
 
@@ -164,4 +175,105 @@ test('logs are JSON in production and text otherwise, unless LOG_FORMAT says', (
   assert.equal(loadConfig({ NODE_ENV: 'production', LOG_FORMAT: 'text' }).logFormat, 'text')
   assert.equal(loadConfig({ LOG_FORMAT: 'json' }).logFormat, 'json')
   assert.equal(loadConfig({ LOG_FORMAT: 'xml' }).logFormat, 'text')
+})
+
+test('files and health checks are logged when they fail, without the address', async () => {
+  class UnreachableRedis extends MemoryStore {
+    async check (): Promise<void> { throw new Error('Redis cannot be reached') }
+  }
+  const failing = await startServer({}, { sessions: new UnreachableRedis() })
+  try {
+    assert.equal((await get('/assets/ZEBRAFINCH.css')).status, 404)
+    assert.equal((await get('/health', {}, failing.baseUrl)).status, 503)
+  } finally {
+    failing.close()
+  }
+
+  const [file, health] = await requestLines(2)
+  assert.equal(file.url.path, '(no page)')
+  assert.equal(file.http.response.status_code, 404)
+  assert.equal(health.url.path, '/health')
+  assert.equal(health.http.response.status_code, 503)
+  assert.ok(!lines.join('\n').includes('ZEBRAFINCH'))
+})
+
+test('the results page passes its request identifier to the funding data API', async () => {
+  const sent: Array<string | null> = []
+  const fetchFn = (async (_url: string, init: RequestInit) => {
+    sent.push(new Headers(init.headers).get('X-Request-Id'))
+    return Response.json(loadFunding())
+  }) as unknown as typeof fetch
+  const withApi = await startServer({}, { funding: new FundingApi('http://api.test', undefined, fetchFn) })
+  try {
+    const b = new Browser(withApi.baseUrl)
+    await answerEverything(b)
+    const res = await b.get('/results')
+    await res.arrayBuffer()
+
+    assert.equal(res.status, 200)
+    const results = (await requestLines(1)).filter((line) => line.url.path === '/results')
+    assert.equal(results.length, 1)
+    assert.deepEqual(sent, [results[0].http.request.id])
+  } finally {
+    withApi.close()
+  }
+})
+
+test('a request the visitor gives up on is logged as aborted, without a status', async () => {
+  const slowFetch = (async () => {
+    await new Promise((resolve) => setTimeout(resolve, 300))
+    return Response.json(loadFunding())
+  }) as unknown as typeof fetch
+  const slow = await startServer({}, { funding: new FundingApi('http://api.test', undefined, slowFetch) })
+  try {
+    const b = new Browser(slow.baseUrl)
+    await answerEverything(b)
+    lines.length = 0
+    const controller = new AbortController()
+    const request = fetch(`${slow.baseUrl}/results`, {
+      headers: { 'X-Request-Id': 'gave-up', Cookie: b.cookieHeader() },
+      signal: controller.signal
+    }).catch(() => undefined)
+    setTimeout(() => { controller.abort() }, 100)
+    await request
+
+    const line = (await requestLines(1)).find((l) => l.http.request.id === 'gave-up')
+    assert.ok(line)
+    assert.equal(line.url.path, '/results')
+    assert.equal(line.event.outcome, 'unknown')
+    assert.equal(line.http.response?.status_code, undefined)
+    assert.match(line.message, /^GET \/results aborted in \d+ ms$/)
+  } finally {
+    await new Promise((resolve) => setTimeout(resolve, 400))
+    slow.close()
+  }
+})
+
+test('an email that cannot be sent is logged by its status and error codes, not what Notify said', async () => {
+  const failing = (error: Error): Notify => ({ sendEmail: async () => { throw error } })
+  const quoting = new NotifyError(500, [{ error: 'BadRequestError', message: 'ZEBRAFINCH name@example.com is not valid' }])
+
+  for (const [notify, expected] of [
+    [failing(quoting), 'GOV.UK Notify returned 500: BadRequestError'],
+    [missingNotify, 'NOTIFY_API_KEY is not set']
+  ] as const) {
+    const broken = await startServer({}, { notify })
+    try {
+      const b = new Browser(broken.baseUrl)
+      await answerEverything(b)
+      lines.length = 0
+      const res = await b.post('/save-results', { email: 'name@example.com' })
+      await res.arrayBuffer()
+
+      assert.equal(res.status, 503)
+      await requestLines(1)
+      // The first line of each: an error is followed by where in the code it happened.
+      const errors = parsed().filter((line) => line.log.level === 'ERROR').map((line) => line.message.split('\n')[0])
+      assert.deepEqual(errors, [expected])
+      assert.ok(!lines.join('\n').includes('ZEBRAFINCH'))
+      assert.ok(!lines.join('\n').includes('name@example.com'))
+    } finally {
+      broken.close()
+    }
+  }
 })

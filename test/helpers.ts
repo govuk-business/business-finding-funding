@@ -41,6 +41,11 @@ export class Browser {
     return this.cookies.get(name)
   }
 
+  // The Cookie header this browser sends, for a request made without it.
+  cookieHeader (): string {
+    return [...this.cookies].map(([name, value]) => `${name}=${value}`).join('; ')
+  }
+
   get (path: string): Promise<Response> {
     return this.request(path)
   }
@@ -54,10 +59,9 @@ export class Browser {
   }
 
   private async request (path: string, init: RequestInit = {}): Promise<Response> {
-    const cookie = [...this.cookies].map(([name, value]) => `${name}=${value}`).join('; ')
     const res = await fetch(`${this.baseUrl}${path}`, {
       ...init,
-      headers: { ...init.headers as Record<string, string>, Cookie: cookie },
+      headers: { ...init.headers as Record<string, string>, Cookie: this.cookieHeader() },
       redirect: 'manual'
     })
 
