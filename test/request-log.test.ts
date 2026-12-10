@@ -35,11 +35,16 @@ afterEach(() => {
   setLogFormat('text')
 })
 
-// The request log's lines. The response has been sent before its line is
-// written, so wait a moment for it.
-async function requestLines (): Promise<Array<Record<string, any>>> {
-  await new Promise((resolve) => setTimeout(resolve, 20))
-  return lines.map((line) => JSON.parse(line)).filter((line) => line.url !== undefined)
+// The request log's lines. A line is written just after the response is
+// sent, so wait for as many as are expected, for up to two seconds. When none
+// are expected, give them half a second to arrive before looking.
+async function requestLines (expected = 1): Promise<Array<Record<string, any>>> {
+  const found = (): Array<Record<string, any>> => lines.map((line) => JSON.parse(line)).filter((line) => line.url !== undefined)
+  const deadline = Date.now() + (expected === 0 ? 500 : 2000)
+  while (Date.now() < deadline && (expected === 0 || found().length < expected)) {
+    await new Promise((resolve) => setTimeout(resolve, 20))
+  }
+  return found()
 }
 
 function get (path: string, headers: Record<string, string> = {}): Promise<Response> {
@@ -104,7 +109,7 @@ test('files and health checks are not logged when they work', async () => {
   assert.equal((await get('/assets/govuk-frontend.min.css')).status, 200)
   assert.equal((await get('/health')).status, 200)
 
-  assert.deepEqual(await requestLines(), [])
+  assert.deepEqual(await requestLines(0), [])
 })
 
 test('a request identifier that is not a plain identifier is replaced, and one is made when none is sent', async () => {
@@ -114,6 +119,7 @@ test('a request identifier that is not a plain identifier is replaced, and one i
   for (const res of [odd, none]) {
     assert.match(res.headers.get('X-Request-Id') ?? '', /^[0-9a-f-]{36}$/)
   }
+  await requestLines(2)
   assert.ok(!lines.join('\n').includes('injected'))
 })
 
@@ -148,7 +154,7 @@ test('requests are not logged in the text format, which is used locally', async 
   setLogFormat('text')
   await get('/')
 
-  await new Promise((resolve) => setTimeout(resolve, 20))
+  await requestLines(0)
   assert.deepEqual(lines, [])
 })
 
