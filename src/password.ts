@@ -2,6 +2,7 @@ import crypto from 'node:crypto'
 import { promisify } from 'node:util'
 import express, { type Router } from 'express'
 import { readCookie, safeEqual } from './cookies'
+import { log } from './log'
 
 const COOKIE_NAME = 'site-password'
 const COOKIE_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000
@@ -39,7 +40,7 @@ export function passwordProtection ({ password, production }: PasswordOptions): 
         res.status(503).type('text/plain').send('This site is not available because SITE_PASSWORD is not set.')
       })
     } else {
-      console.warn('SITE_PASSWORD is not set, so password protection is turned off')
+      log.warn('SITE_PASSWORD is not set, so password protection is turned off')
     }
     return router
   }

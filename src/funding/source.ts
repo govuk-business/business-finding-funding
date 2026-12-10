@@ -1,3 +1,4 @@
+import { currentRequestId, log } from '../log'
 import { LoggableError } from '../loggable'
 import { checkFunding, loadFunding, type FundingData } from './schemes'
 
@@ -37,7 +38,12 @@ export class FundingApi implements FundingSource {
 
     try {
       const res = await this.fetchFn(`${this.baseUrl}/v1/schemes`, {
-        headers: { Accept: 'application/json', ...(this.token ? { Authorization: `Bearer ${this.token}` } : {}) },
+        headers: {
+          Accept: 'application/json',
+          ...(this.token ? { Authorization: `Bearer ${this.token}` } : {}),
+          // So the API's log line for this call can be matched to the page that made it.
+          ...requestIdHeader()
+        },
         signal: AbortSignal.timeout(TIMEOUT_MS)
       })
       if (res.status === 401) {
@@ -50,8 +56,13 @@ export class FundingApi implements FundingSource {
       return data
     } catch (err) {
       if (!this.cached) throw err
-      console.warn(`Using the funding schemes from ${new Date(this.cached.fetchedAt).toISOString()}, because the funding data API could not be read: ${String(err)}`)
+      log.warn(`Using the funding schemes from ${new Date(this.cached.fetchedAt).toISOString()}, because the funding data API could not be read: ${String(err)}`)
       return this.cached.data
     }
   }
+}
+
+function requestIdHeader (): Record<string, string> {
+  const requestId = currentRequestId()
+  return requestId ? { 'X-Request-Id': requestId } : {}
 }

@@ -2,6 +2,7 @@ import Anthropic from '@anthropic-ai/sdk'
 import { LoggableError } from '../loggable'
 import type { Conversation, Interpretation, Interpreter } from './interpreter'
 import { conversationText, INSTRUCTIONS, REPLY_FORMAT } from './prompt'
+import { log } from '../log'
 
 // The AI step, using a model from Anthropic's API.
 //
@@ -56,7 +57,7 @@ export interface Call {
 // and tokens read back from it are charged at different rates from ordinary
 // input, so each is logged.
 function logCall (call: Call): void {
-  console.log(`AI step: model=${call.model} stop=${call.stopReason} input=${call.inputTokens} cache_write=${call.cacheWriteTokens} cache_read=${call.cacheReadTokens} output=${call.outputTokens} ms=${call.ms}`)
+  log.info(`AI step: model=${call.model} stop=${call.stopReason} input=${call.inputTokens} cache_write=${call.cacheWriteTokens} cache_read=${call.cacheReadTokens} output=${call.outputTokens} ms=${call.ms}`)
 }
 
 // Anthropic's client with the time limits above.

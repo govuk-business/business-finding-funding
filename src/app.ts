@@ -13,6 +13,7 @@ import { fundingRoutes } from './funding/routes'
 import { fileFunding, FundingApi, type FundingSource } from './funding/source'
 import { info } from './info'
 import { journeyRoutes } from './journey/routes'
+import { log, requestLog } from './log'
 import { loggableWithPlace } from './loggable'
 import { FakeNotify, missingNotify, NotifyApi, type Notify } from './notify'
 import { passwordProtection } from './password'
@@ -53,7 +54,7 @@ export function createServices (config: Config): Services {
   } else if (config.production) {
     companiesHouse = missingCompaniesHouse
   } else {
-    console.warn('COMPANIES_HOUSE_API_KEY is not set, so made-up companies will be used')
+    log.warn('COMPANIES_HOUSE_API_KEY is not set, so made-up companies will be used')
     companiesHouse = new FakeCompaniesHouse()
   }
 
@@ -64,7 +65,7 @@ export function createServices (config: Config): Services {
   } else if (config.production) {
     notify = missingNotify
   } else {
-    console.warn('NOTIFY_API_KEY is not set, so emails will not be sent')
+    log.warn('NOTIFY_API_KEY is not set, so emails will not be sent')
     notify = new FakeNotify(true)
   }
 
@@ -75,7 +76,7 @@ export function createServices (config: Config): Services {
   if (config.redisUrl) {
     sessions = redisStore(config.redisUrl)
   } else if (!config.production) {
-    console.warn('REDIS_URL is not set, so answers will be kept in memory and lost when the app restarts')
+    log.warn('REDIS_URL is not set, so answers will be kept in memory and lost when the app restarts')
     sessions = new MemoryStore()
   }
 
@@ -87,7 +88,7 @@ export function createServices (config: Config): Services {
       config.describeMaxCallsPerHour
     )
   } else if (!config.production) {
-    console.warn('ANTHROPIC_API_KEY is not set, so describing a business in your own words uses a made-up AI step, which only looks for key words')
+    log.warn('ANTHROPIC_API_KEY is not set, so describing a business in your own words uses a made-up AI step, which only looks for key words')
     interpreter = new MadeUpInterpreter()
   }
 
@@ -98,7 +99,7 @@ export function createServices (config: Config): Services {
 // answers and emailed links stop working when it restarts.
 function sessionSecret (config: Config): string | undefined {
   if (config.sessionSecret || config.production) return config.sessionSecret
-  console.warn('SESSION_SECRET is not set, so answers will be lost when the app restarts')
+  log.warn('SESSION_SECRET is not set, so answers will be lost when the app restarts')
   return crypto.randomBytes(32).toString('hex')
 }
 
@@ -120,6 +121,9 @@ export function createApp (config: Config, services: Services = createServices(c
   const app = express()
 
   app.disable('x-powered-by')
+
+  // One line in the logs for each request. First, so every request is logged.
+  app.use(requestLog)
 
   nunjucks.configure([viewsDir, govukFrontendDist], {
     autoescape: true,
@@ -164,7 +168,7 @@ export function createApp (config: Config, services: Services = createServices(c
       await services.sessions?.check()
       res.json({ status: 'ok' })
     } catch (err) {
-      console.error('Health check failed, because Redis could not be reached:', (err as Error).message)
+      log.error(`Health check failed, because Redis could not be reached: ${(err as Error).message}`)
       res.status(503).json({ status: 'error' })
     }
   })
@@ -221,9 +225,9 @@ export function createApp (config: Config, services: Services = createServices(c
     const unreadable = unreadableRequest(err)
 
     if (unreadable) {
-      console.warn(`A request could not be read: ${unreadable.status} ${unreadable.type}`)
+      log.warn(`A request could not be read: ${unreadable.status} ${unreadable.type}`)
     } else {
-      console.error(loggableWithPlace(err))
+      log.error(loggableWithPlace(err))
     }
     res.status(unreadable?.status ?? 500).render('500')
   })

@@ -1,3 +1,5 @@
+import type { LogFormat } from './log'
+
 export interface Config {
   port: number
   production: boolean
@@ -15,6 +17,7 @@ export interface Config {
   describeMaxQuestions: number
   describeMaxCallsPerHour: number
   startChoice: boolean
+  logFormat: LogFormat
 }
 
 const DESCRIBE_MAX_QUESTIONS = 3
@@ -60,6 +63,11 @@ export function loadConfig (env: NodeJS.ProcessEnv = process.env): Config {
     // questions or describe their business, instead of offering the
     // description route as a link on the start page. For comparing the two
     // in user research. Only used when the description route is offered.
-    startChoice: env.START_CHOICE?.trim() === 'true'
+    startChoice: env.START_CHOICE?.trim() === 'true',
+    // How logs are written: "json" (one JSON object to a line, for a log
+    // service to search) or "text". JSON in production unless set.
+    logFormat: env.LOG_FORMAT === 'json' || env.LOG_FORMAT === 'text'
+      ? env.LOG_FORMAT
+      : env.NODE_ENV === 'production' ? 'json' : 'text'
   }
 }

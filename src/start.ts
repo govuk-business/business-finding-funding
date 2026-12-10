@@ -1,5 +1,6 @@
 import express, { type Request, type RequestHandler, type Router } from 'express'
 import { DESCRIBE } from './journey/steps'
+import { log } from './log'
 
 // The way into the journey. The start page's links begin again, and, when
 // the choice is turned on, the visitor then chooses how to tell us about
@@ -84,7 +85,7 @@ export function startRoutes ({ session, describe, choice }: StartOptions): Route
 
     // Counted in the logs, for research into which route people choose.
     // Nothing the visitor typed is written.
-    console.log(`How to start: ${route}`)
+    log.info(`How to start: ${route}`)
     res.redirect(firstPage[route])
   })
 

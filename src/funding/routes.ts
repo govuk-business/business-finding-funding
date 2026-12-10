@@ -8,6 +8,8 @@ import { decryptAnswers, encryptAnswers, LINK_DAYS, linkExpiry } from './results
 import type { FundingType, Scheme } from './schemes'
 import type { FundingSource } from './source'
 import { NotifyError, type Notify } from '../notify'
+import { log } from '../log'
+import { loggableWithPlace } from '../loggable'
 
 interface ResultsEmail {
   notify: Notify
@@ -137,10 +139,10 @@ export function fundingRoutes ({ funding, session, resultsEmail }: FundingOption
       res.render('funding/save-results-sent', { emailAddress, expiryDate })
     } catch (err) {
       if (err instanceof NotifyError && err.trialMode) {
-        console.warn(err.message)
+        log.warn(err.message)
         return page('This is a trial, so we can only send emails to people in the GOV.UK Notify team', 503)
       }
-      console.error(err)
+      log.error(loggableWithPlace(err))
       page('Sorry, we could not send the email. Try again later.', 503)
     }
   })

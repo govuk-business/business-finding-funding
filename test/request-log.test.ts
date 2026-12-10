@@ -1,0 +1,161 @@
+import assert from 'node:assert/strict'
+import { after, afterEach, before, beforeEach, test } from 'node:test'
+import { FundingApi } from '../src/funding/source'
+import { loadFunding } from '../src/funding/schemes'
+import { loadConfig } from '../src/config'
+import { setLogFormat, withRequestId } from '../src/log'
+import { startServer, type TestServer } from './helpers'
+
+// The request log: one JSON line for each request, in production's format.
+// It must never hold anything a visitor typed, a token in an address, a
+// query string or an IP address.
+
+let server: TestServer
+let lines: string[]
+let original: Pick<Console, 'log' | 'warn' | 'error'>
+
+before(async () => {
+  server = await startServer()
+})
+
+after(() => {
+  server.close()
+})
+
+beforeEach(() => {
+  setLogFormat('json')
+  lines = []
+  original = { log: console.log, warn: console.warn, error: console.error }
+  const capture = (...args: unknown[]): void => { lines.push(args.map(String).join(' ')) }
+  Object.assign(console, { log: capture, warn: capture, error: capture })
+})
+
+afterEach(() => {
+  Object.assign(console, original)
+  setLogFormat('text')
+})
+
+// The request log's lines. The response has been sent before its line is
+// written, so wait a moment for it.
+async function requestLines (): Promise<Array<Record<string, any>>> {
+  await new Promise((resolve) => setTimeout(resolve, 20))
+  return lines.map((line) => JSON.parse(line)).filter((line) => line.url !== undefined)
+}
+
+function get (path: string, headers: Record<string, string> = {}): Promise<Response> {
+  return fetch(`${server.baseUrl}${path}`, { headers, redirect: 'manual' })
+}
+
+test('each page request is logged as one JSON line, with its identifier', async () => {
+  const res = await get('/', { 'X-Request-Id': 'page-request-1' })
+
+  assert.equal(res.headers.get('X-Request-Id'), 'page-request-1')
+  const [line, ...others] = await requestLines()
+  assert.equal(others.length, 0)
+  assert.equal(line.log.level, 'INFO')
+  assert.equal(line.service.name, 'business-finding-funding')
+  assert.equal(line.http.request.id, 'page-request-1')
+  assert.equal(line.http.request.method, 'GET')
+  assert.equal(line.url.path, '/')
+  assert.equal(line.http.response.status_code, 200)
+  assert.ok(line.event.duration > 0)
+  assert.match(line.message, /^GET \/ 200 in \d+ ms$/)
+})
+
+test('a page is logged by its route, so a token in the address is not logged', async () => {
+  const secret = 'SECRETRESULTSLINK0123456789'
+  await get(`/saved-results/${secret}`)
+
+  const [line] = await requestLines()
+  assert.equal(line.url.path, '/saved-results/:token')
+  assert.ok(!lines.join('\n').includes(secret))
+})
+
+test('the query string is not logged', async () => {
+  await get('/?postcode=ZX9ZEBRA&name=ZEBRAFINCH')
+
+  const [line] = await requestLines()
+  assert.equal(line.url.path, '/')
+  assert.equal(line.url.query, undefined)
+  assert.ok(!lines.join('\n').includes('ZEBRA'))
+})
+
+test('an address that matches no page is logged without the address', async () => {
+  const res = await get('/ZEBRAFINCH-typed-address')
+
+  assert.equal(res.status, 404)
+  const [line] = await requestLines()
+  assert.equal(line.url.path, '(no page)')
+  assert.equal(line.http.response.status_code, 404)
+  assert.ok(!lines.join('\n').includes('ZEBRAFINCH'))
+})
+
+test('the IP address is not logged', async () => {
+  await get('/', { 'X-Forwarded-For': '203.0.113.7' })
+
+  const [line] = await requestLines()
+  assert.equal(line.client, undefined)
+  assert.equal(line.source, undefined)
+  assert.ok(!lines.join('\n').includes('203.0.113.7'))
+  assert.ok(!lines.join('\n').includes('127.0.0.1'))
+})
+
+test('files and health checks are not logged when they work', async () => {
+  assert.equal((await get('/assets/govuk-frontend.min.css')).status, 200)
+  assert.equal((await get('/health')).status, 200)
+
+  assert.deepEqual(await requestLines(), [])
+})
+
+test('a request identifier that is not a plain identifier is replaced, and one is made when none is sent', async () => {
+  const odd = await get('/', { 'X-Request-Id': 'two words","injected":"yes' })
+  const none = await get('/')
+
+  for (const res of [odd, none]) {
+    assert.match(res.headers.get('X-Request-Id') ?? '', /^[0-9a-f-]{36}$/)
+  }
+  assert.ok(!lines.join('\n').includes('injected'))
+})
+
+test('other lines logged during a request carry its identifier', async () => {
+  const fields = Array.from({ length: 2000 }, (_, i) => `field${i}=x`).join('&')
+  await fetch(`${server.baseUrl}/business-name`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'X-Request-Id': 'too-many-fields' },
+    body: fields
+  })
+
+  await requestLines()
+  const warning = lines.map((line) => JSON.parse(line)).find((line) => line.log.level === 'WARN')
+  assert.equal(warning?.message, 'A request could not be read: 413 parameters.too.many')
+  assert.equal(warning?.http.request.id, 'too-many-fields')
+})
+
+test('the request identifier is passed to the funding data API', async () => {
+  const sent: Array<string | null> = []
+  const fetchFn = (async (_url: string, init: RequestInit) => {
+    sent.push(new Headers(init.headers).get('X-Request-Id'))
+    return Response.json(loadFunding())
+  }) as unknown as typeof fetch
+
+  await withRequestId('from-a-page', () => new FundingApi('http://api.test', undefined, fetchFn).get())
+  await new FundingApi('http://api.test', undefined, fetchFn).get()
+
+  assert.deepEqual(sent, ['from-a-page', null])
+})
+
+test('requests are not logged in the text format, which is used locally', async () => {
+  setLogFormat('text')
+  await get('/')
+
+  await new Promise((resolve) => setTimeout(resolve, 20))
+  assert.deepEqual(lines, [])
+})
+
+test('logs are JSON in production and text otherwise, unless LOG_FORMAT says', () => {
+  assert.equal(loadConfig({ NODE_ENV: 'production' }).logFormat, 'json')
+  assert.equal(loadConfig({}).logFormat, 'text')
+  assert.equal(loadConfig({ NODE_ENV: 'production', LOG_FORMAT: 'text' }).logFormat, 'text')
+  assert.equal(loadConfig({ LOG_FORMAT: 'json' }).logFormat, 'json')
+  assert.equal(loadConfig({ LOG_FORMAT: 'xml' }).logFormat, 'text')
+})

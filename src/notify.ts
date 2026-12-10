@@ -1,6 +1,7 @@
 // Sends emails using GOV.UK Notify:
 // https://docs.notifications.service.gov.uk/rest-api.html
 import crypto from 'node:crypto'
+import { log } from './log'
 
 export interface Email {
   templateId: string
@@ -74,6 +75,8 @@ export class NotifyApi implements Notify {
 
 // Used when running locally and in tests without an API key. Keeps the
 // emails instead of sending them, and can print the link so it can be tried.
+// Never used in production, where a missing key stops emails instead (see
+// missingNotify), so the link is never in a real service's logs.
 export class FakeNotify implements Notify {
   readonly sent: Email[] = []
 
@@ -81,7 +84,7 @@ export class FakeNotify implements Notify {
 
   async sendEmail (email: Email): Promise<void> {
     this.sent.push(email)
-    if (this.log) console.log(`NOTIFY_API_KEY is not set, so no email was sent. The link was: ${email.personalisation.link}`)
+    if (this.log) log.info(`NOTIFY_API_KEY is not set, so no email was sent. The link was: ${email.personalisation.link}`)
   }
 }
 
