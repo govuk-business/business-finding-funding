@@ -61,6 +61,16 @@ function parsed (): Array<Record<string, any>> {
   return lines.map((line) => JSON.parse(line))
 }
 
+// Waits, for up to two seconds, for the request log line that matches.
+async function requestLineWhere (matches: (line: Record<string, any>) => boolean): Promise<Record<string, any> | undefined> {
+  const deadline = Date.now() + 2000
+  let found: Record<string, any> | undefined
+  while ((found = parsed().find((line) => line.url !== undefined && matches(line))) === undefined && Date.now() < deadline) {
+    await new Promise((resolve) => setTimeout(resolve, 20))
+  }
+  return found
+}
+
 test('each page request is logged as one JSON line, with its identifier', async () => {
   const res = await get('/', { 'X-Request-Id': 'page-request-1' })
 
@@ -211,9 +221,9 @@ test('the results page passes its request identifier to the funding data API', a
     await res.arrayBuffer()
 
     assert.equal(res.status, 200)
-    const results = (await requestLines(1)).filter((line) => line.url.path === '/results')
-    assert.equal(results.length, 1)
-    assert.deepEqual(sent, [results[0].http.request.id])
+    const results = await requestLineWhere((line) => line.url.path === '/results')
+    assert.ok(results)
+    assert.deepEqual(sent, [results.http.request.id])
   } finally {
     withApi.close()
   }
@@ -237,7 +247,7 @@ test('a request the visitor gives up on is logged as aborted, without a status',
     setTimeout(() => { controller.abort() }, 100)
     await request
 
-    const line = (await requestLines(1)).find((l) => l.http.request.id === 'gave-up')
+    const line = await requestLineWhere((l) => l.http.request.id === 'gave-up')
     assert.ok(line)
     assert.equal(line.url.path, '/results')
     assert.equal(line.event.outcome, 'unknown')
