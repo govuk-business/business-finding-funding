@@ -19,7 +19,8 @@ test('config uses defaults when nothing is set', () => {
     anthropicModel: undefined,
     describeMaxQuestions: 3,
     describeMaxCallsPerHour: 300,
-    startChoice: false
+    startChoice: false,
+    logFormat: 'text'
   })
 })
 
@@ -41,7 +42,8 @@ test('config reads settings from the environment', () => {
       ANTHROPIC_MODEL: ' claude-haiku-5-5 ',
       DESCRIBE_MAX_QUESTIONS: '5',
       DESCRIBE_MAX_CALLS_PER_HOUR: '50',
-      START_CHOICE: 'true'
+      START_CHOICE: 'true',
+      LOG_FORMAT: 'json'
     }),
     {
       port: 8080,
@@ -59,7 +61,8 @@ test('config reads settings from the environment', () => {
       anthropicModel: 'claude-haiku-5-5',
       describeMaxQuestions: 5,
       describeMaxCallsPerHour: 50,
-      startChoice: true
+      startChoice: true,
+      logFormat: 'json'
     }
   )
 })

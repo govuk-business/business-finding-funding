@@ -8,6 +8,8 @@ import { decryptAnswers, encryptAnswers, LINK_DAYS, linkExpiry } from './results
 import type { FundingType, Scheme } from './schemes'
 import type { FundingSource } from './source'
 import { NotifyError, type Notify } from '../notify'
+import { log } from '../log'
+import { LoggableError, loggableWithPlace } from '../loggable'
 
 interface ResultsEmail {
   notify: Notify
@@ -32,7 +34,7 @@ function isEmailAddress (value: string): boolean {
 
 function serviceUrl (req: Request, { serviceUrl, production }: ResultsEmail): string {
   if (serviceUrl) return serviceUrl
-  if (production) throw new Error('SERVICE_URL is not set')
+  if (production) throw new LoggableError('SERVICE_URL is not set')
   return `${req.protocol}://${req.get('host')}`
 }
 
@@ -137,10 +139,10 @@ export function fundingRoutes ({ funding, session, resultsEmail }: FundingOption
       res.render('funding/save-results-sent', { emailAddress, expiryDate })
     } catch (err) {
       if (err instanceof NotifyError && err.trialMode) {
-        console.warn(err.message)
+        log.warn('GOV.UK Notify did not send the email, because the service is in trial mode')
         return page('This is a trial, so we can only send emails to people in the GOV.UK Notify team', 503)
       }
-      console.error(err)
+      log.error(err instanceof NotifyError ? err.loggable : loggableWithPlace(err))
       page('Sorry, we could not send the email. Try again later.', 503)
     }
   })

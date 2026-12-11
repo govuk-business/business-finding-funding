@@ -5,6 +5,7 @@ import { DESCRIBE, nextPath, tidy } from '../journey/steps'
 import { loggable } from '../loggable'
 import { normalisePostcode, type Area, type PostcodeLookup } from '../postcodes'
 import { checkedAnswers, checkedInterpretation, usableQuestion, type Exchange, type Interpretation, type Interpreter } from './interpreter'
+import { log } from '../log'
 
 interface DescribeOptions {
   interpreter: Interpreter
@@ -102,7 +103,7 @@ export function describeRoutes ({ interpreter, postcodes, session, startPage = '
     try {
       return await postcodes.find(normalised)
     } catch (err) {
-      console.error('A postcode the visitor wrote could not be looked up:', loggable(err))
+      log.error(`A postcode the visitor wrote could not be looked up: ${loggable(err)}`)
       return undefined
     }
   }
@@ -135,7 +136,7 @@ export function describeRoutes ({ interpreter, postcodes, session, startPage = '
 
   // The normal question pages take over if the AI step fails.
   function notRead (res: Response, what: string, err: unknown, answers: Answers): void {
-    console.error(`The AI step could not read ${what}:`, loggable(err))
+    log.error(`The AI step could not read ${what}: ${loggable(err)}`)
     res.status(503).render('describe/not-read', { backLink: DESCRIBE, what, next: nextPath(answers) })
   }
 

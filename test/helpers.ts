@@ -18,7 +18,7 @@ export interface TestServer {
 // keeps answers in memory.
 export async function startServer (config: Partial<Config> = {}, services: Partial<Services> = {}): Promise<TestServer> {
   const app = createApp(
-    { port: 0, production: false, sessionSecret: 'test-session-secret', describeMaxQuestions: 3, describeMaxCallsPerHour: 300, startChoice: false, ...config },
+    { port: 0, production: false, sessionSecret: 'test-session-secret', describeMaxQuestions: 3, describeMaxCallsPerHour: 300, startChoice: false, logFormat: 'text', ...config },
     { companiesHouse: new FakeCompaniesHouse(), postcodes: new FakePostcodes(), funding: fileFunding(), notify: new FakeNotify(), sessions: new MemoryStore(), ...services }
   )
   const server = app.listen(0)
@@ -41,6 +41,11 @@ export class Browser {
     return this.cookies.get(name)
   }
 
+  // The Cookie header this browser sends, for a request made without it.
+  cookieHeader (): string {
+    return [...this.cookies].map(([name, value]) => `${name}=${value}`).join('; ')
+  }
+
   get (path: string): Promise<Response> {
     return this.request(path)
   }
@@ -54,10 +59,9 @@ export class Browser {
   }
 
   private async request (path: string, init: RequestInit = {}): Promise<Response> {
-    const cookie = [...this.cookies].map(([name, value]) => `${name}=${value}`).join('; ')
     const res = await fetch(`${this.baseUrl}${path}`, {
       ...init,
-      headers: { ...init.headers as Record<string, string>, Cookie: cookie },
+      headers: { ...init.headers as Record<string, string>, Cookie: this.cookieHeader() },
       redirect: 'manual'
     })
 

@@ -72,6 +72,7 @@ Every response also sends an `X-Robots-Tag: noindex, nofollow` header so the sit
 | `src/describe/anthropic.ts` | The AI step, calling a model through Anthropic's API |
 | `src/describe/made-up.ts` | A made-up AI step that looks for key words, for running locally without a key |
 | `src/describe/routes.ts` | The Express routes for the pages where a visitor describes their business and answers follow-up questions |
+| `src/log.ts`         | Writing to the logs, as JSON in production, and the request log. See [Logs](#logs) |
 | `src/loggable.ts`    | Which errors may have their message written to the logs, so that what a visitor typed never is |
 | `src/funding/schemes.ts` | The format of the funding data, and the checks run on it when the app starts |
 | `src/funding/source.ts` | Where the schemes come from: the data file, or the funding data API |
@@ -341,6 +342,7 @@ The API can also be run in Docker while Find funding is run with npm. See [With 
 | `ANTHROPIC_MODEL`         | The model the AI step calls. Leave out for `claude-opus-5-5` |
 | `DESCRIBE_MAX_QUESTIONS`  | The most follow-up questions the AI step may ask a visitor who describes their business in their own words. Leave out for 3. `0` turns them off |
 | `DESCRIBE_MAX_CALLS_PER_HOUR` | The most calls to the AI step in an hour, for all visitors together. Leave out for 300. See [Misuse](#misuse) |
+| `LOG_FORMAT`              | `json` or `text`. Leave out for JSON in production and text locally. Requests are only logged in JSON. See [Logs](#logs) |
 | `START_CHOICE`            | `true` asks visitors, after "Start now", whether to answer the questions or describe their business in their own words, instead of offering the second as a link on the start page. For comparing the two in user research. Leave out for the link |
 
 On Heroku, set these under **Settings > Config Vars**.
@@ -363,6 +365,33 @@ If `ANTHROPIC_API_KEY` is missing in production, the route for describing a busi
 If `NOTIFY_API_KEY`, `NOTIFY_RESULTS_TEMPLATE_ID` or `SERVICE_URL` is missing in production, the email page says the email could not be sent, and the reason is written to the logs.
 
 The postcode lookup uses the public postcodes.io API and needs no key.
+
+## Logs
+
+In production, which means any deployed copy, the app writes its logs as JSON, one object to a line, in the [Elastic Common Schema](https://www.elastic.co/guide/en/ecs/current/index.html), the same shape as the funding data API's, so a log service can search both by field. Locally it writes plain text. "Production" here is `NODE_ENV=production`, which is how the app runs rather than which environment it is: Heroku's Node.js support sets it for every app, and the container image sets it, so a test or staging environment writes JSON too. Environments differ by their settings, not by `NODE_ENV`. Only a laptop, and `compose.yaml`, which sets `NODE_ENV=development`, get plain text. `LOG_FORMAT` overrides either way. Everything goes through `src/log.ts`: use `log.info`, `log.warn` and `log.error`, not `console`.
+
+In the JSON format there is **one line for each request**, with:
+
+| Field | What it holds |
+| ----- | ------------- |
+| `http.request.id` | The request's identifier, also on every other line logged during the request. Taken from the `X-Request-Id` header, which Heroku's router sends, or made up. Sent back in the same header, and passed to the funding data API, so the API's line for the call can be found |
+| `http.request.method`, `url.path` | The method, and the page as its route, such as `/saved-results/:token`. A request that ended before reaching a page is logged as `(no page)`: an address that matches no page, a redirect from the password page or from a page that needs answers first, or a form too large to read |
+| `http.response.status_code` | The status the page answered with. Missing for a request the visitor gave up on, which is logged as `aborted`, with `event.outcome` set to `unknown` |
+| `event.duration` | How long the app took, in nanoseconds |
+
+For example:
+
+```json
+{"@timestamp":"2026-12-10T15:09:19.277Z","log":{"level":"INFO"},"service":{"name":"business-finding-funding"},"message":"GET /results 200 in 41 ms","http":{"request":{"id":"6f0c…","method":"GET"},"response":{"status_code":200}},"url":{"path":"/results"},"event":{"duration":41128708}}
+```
+
+What is never logged: the address as sent, because it can hold a token or something a visitor typed; the query string; anything a visitor typed (see `src/loggable.ts`); and the visitor's IP address, which is personal data. Heroku's router logs IP addresses, and its `request_id` matches ours, so the two can be matched when that is needed. Files under `/assets` and health checks are only logged when they fail. In the text format, used locally, requests are not logged, to keep the terminal readable. `test/request-log.test.ts` checks all of this.
+
+To list the requests on Heroku:
+
+```sh
+heroku logs -n 1500 -a govuk-business-finding-funding | grep -o '{.*"url".*}' | jq -c '{time: ."@timestamp", id: .http.request.id, request: .message}'
+```
 
 ## Emailing a link to the results
 

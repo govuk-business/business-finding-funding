@@ -4,6 +4,7 @@ import { createClient } from '@redis/client'
 import { readCookie, safeEqual } from './cookies'
 import type { Answers } from './journey/answers'
 import { LoggableError } from './loggable'
+import { log } from './log'
 
 // Keeps the visitor's answers in Redis. The browser only holds a cookie
 // with a random session ID, signed with SESSION_SECRET.
@@ -55,10 +56,10 @@ export function redisStore (url: string, { keyPrefix = 'session:' } = {}): Sessi
 
   // The client reconnects by itself, so log the problem rather than stop.
   client.on('error', (err: Error) => {
-    console.error('Redis error:', err.message)
+    log.error(`Redis error: ${err.message}`)
   })
   const connected = client.connect().catch((err: Error) => {
-    console.error('Could not connect to Redis:', err.message)
+    log.error(`Could not connect to Redis: ${err.message}`)
   })
 
   return {
