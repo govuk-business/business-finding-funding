@@ -368,7 +368,7 @@ The postcode lookup uses the public postcodes.io API and needs no key.
 
 ## Logs
 
-In production the app writes its logs as JSON, one object to a line, in the [Elastic Common Schema](https://www.elastic.co/guide/en/ecs/current/index.html), the same shape as the funding data API's, so a log service can search both by field. Locally it writes plain text. `LOG_FORMAT` chooses. Everything goes through `src/log.ts`: use `log.info`, `log.warn` and `log.error`, not `console`.
+In production, which means any deployed copy, the app writes its logs as JSON, one object to a line, in the [Elastic Common Schema](https://www.elastic.co/guide/en/ecs/current/index.html), the same shape as the funding data API's, so a log service can search both by field. Locally it writes plain text. "Production" here is `NODE_ENV=production`, which is how the app runs rather than which environment it is: Heroku's Node.js support sets it for every app, and the container image sets it, so a test or staging environment writes JSON too. Environments differ by their settings, not by `NODE_ENV`. Only a laptop, and `compose.yaml`, which sets `NODE_ENV=development`, get plain text. `LOG_FORMAT` overrides either way. Everything goes through `src/log.ts`: use `log.info`, `log.warn` and `log.error`, not `console`.
 
 In the JSON format there is **one line for each request**, with:
 
