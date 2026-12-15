@@ -25,6 +25,20 @@
 {% endblock %}
 
 {% block bodyEnd %}
+  {% if showsAnswers %}
+    {# Some browsers keep a page in memory when the visitor moves on, and
+       show it again on Back, whatever the service has told them. A page
+       with answers on it asks the service again instead, so answers that
+       have been deleted are not shown. #}
+    <script>
+      window.addEventListener('pageshow', function (event) {
+        if (event.persisted) {
+          document.body.hidden = true
+          window.location.reload()
+        }
+      })
+    </script>
+  {% endif %}
   <script type="module">
     import { initAll } from '/assets/govuk-frontend.min.js'
     initAll()

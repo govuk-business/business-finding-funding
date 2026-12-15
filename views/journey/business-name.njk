@@ -3,6 +3,10 @@
 {% set title = "What is your company called?" %}
 
 {% block page %}
+  {# This page is shown even when there are no answers, so autocomplete is
+     "off" to stop the browser putting an earlier company name back into the
+     box on Back after the visitor has started again. It is a search of the
+     Companies House register, not a field about the visitor. #}
   <form method="post" action="/business-name" novalidate>
     {{ govukInput({
       label: { text: title, classes: "govuk-label--l", isPageHeading: true },
@@ -10,7 +14,7 @@
       id: "companyName",
       name: "companyName",
       value: value,
-      autocomplete: "organization",
+      autocomplete: "off",
       spellcheck: false,
       errorMessage: error and { text: error.text }
     }) }}

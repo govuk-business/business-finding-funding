@@ -1,3 +1,5 @@
+import type { LogFormat } from './log'
+
 export interface Config {
   port: number
   production: boolean
@@ -14,6 +16,8 @@ export interface Config {
   anthropicModel?: string
   describeMaxQuestions: number
   describeMaxCallsPerHour: number
+  startChoice: boolean
+  logFormat: LogFormat
 }
 
 const DESCRIBE_MAX_QUESTIONS = 3
@@ -22,6 +26,13 @@ const DESCRIBE_MAX_CALLS_PER_HOUR = 300
 // A whole number of 0 or more, or the default if it is missing or not one.
 function count (value: string | undefined, fallback: number): number {
   return value !== undefined && /^\d+$/.test(value.trim()) ? Number(value) : fallback
+}
+
+// "json" or "text" as asked for, or JSON in production and text otherwise.
+function logFormat (env: NodeJS.ProcessEnv): LogFormat {
+  const asked = env.LOG_FORMAT?.trim()
+  if (asked === 'json' || asked === 'text') return asked
+  return env.NODE_ENV === 'production' ? 'json' : 'text'
 }
 
 // All settings come from environment variables, read in one place, so the
@@ -54,6 +65,14 @@ export function loadConfig (env: NodeJS.ProcessEnv = process.env): Config {
     describeMaxQuestions: count(env.DESCRIBE_MAX_QUESTIONS, DESCRIBE_MAX_QUESTIONS),
     // The most calls to the AI step in an hour, for all visitors together,
     // so that a mistake or misuse cannot run up cost.
-    describeMaxCallsPerHour: count(env.DESCRIBE_MAX_CALLS_PER_HOUR, DESCRIBE_MAX_CALLS_PER_HOUR)
+    describeMaxCallsPerHour: count(env.DESCRIBE_MAX_CALLS_PER_HOUR, DESCRIBE_MAX_CALLS_PER_HOUR),
+    // "true" asks visitors, after "Start now", whether to answer the
+    // questions or describe their business, instead of offering the
+    // description route as a link on the start page. For comparing the two
+    // in user research. Only used when the description route is offered.
+    startChoice: env.START_CHOICE?.trim() === 'true',
+    // How logs are written: "json" (one JSON object to a line, for a log
+    // service to search) or "text". JSON in production unless set.
+    logFormat: logFormat(env)
   }
 }

@@ -108,6 +108,8 @@ flowchart TD
     results --> email[Email a link to the results]
 ```
 
+When `START_CHOICE` is `true`, "Start now" leads to a page that asks "How do you want to tell us about your business?", and the start page no longer has the link to the description route. The two routes are then equal choices. Each choice is written to the log as `How to start: questions` or `How to start: describe`, so they can be counted. The page is in `src/start.ts`, with the `/start` routes.
+
 Some questions only apply to some businesses. A business that wants funding for premises is asked where they are, and one that cannot match funding is asked about equity.
 
 ### One rule decides the next page
@@ -132,6 +134,8 @@ Everything a visitor has told us is one object, `Answers`, defined in `src/journ
 - **In the browser** there is one cookie, holding a random identifier and a signature. It holds no answers.
 - **In Redis** the answers are kept under that identifier for 24 hours from the last time they were read.
 - **On a laptop without Redis** they are kept in memory, and lost when the website restarts.
+
+The start page's links go to `/start` and `/start/describe`. These delete the answers and the cookie with `req.session.clear()` before the first question, so someone who starts again in the same browser, or the next person to use it, does not see earlier answers.
 
 Keep `Answers` small. Store the value of an option, not its label.
 
@@ -214,7 +218,8 @@ The [README](../README.md#deploy-to-heroku) has the detail.
 ## Rules to keep to
 
 - **Keep rules out of routes.** A route reads the request, calls a function and renders a page. The rules for the journey and for matching are in their own files, where they can be tested and moved.
-- **Never log what a visitor typed.** An error's message can quote it. Only an error written to be logged, a `LoggableError`, has its message written. See `src/loggable.ts`.
+- **Never log what a visitor typed.** An error's message can quote it. Only an error written to be logged, a `LoggableError`, has its message written. See `src/loggable.ts`. Write to the logs with `log` from `src/log.ts`, not `console`, so every line carries the request's identifier and is JSON in production. Never log an address as sent, a query string or an IP address.
+- **Do not let the browser keep answers.** Any route that uses the session is sent with `Cache-Control: no-store`, and its page asks the service again if the browser shows its own copy on Back. A box where a visitor types freely, and the company name box on the first question, have `autocomplete: "off"`, so the browser does not put the text back. Put a new page that shows answers behind the session, and it gets the first two.
 - **Read settings in one place**, `src/config.ts`.
 - **Give every outside service an interface**, with a real version, a made-up one, and one that fails clearly.
 - **Use GOV.UK Frontend components** for pages, and follow the [GOV.UK Design System](https://design-system.service.gov.uk/) patterns: an error summary on every form, and "Error:" at the start of the page title when there is one.

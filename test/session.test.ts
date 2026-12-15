@@ -27,6 +27,7 @@ test('answers are kept for 24 hours after they were last used', async () => {
 const failing: SessionStore = {
   get: async () => { throw new Error('connection refused') },
   set: async () => { throw new Error('connection refused') },
+  delete: async () => { throw new Error('connection refused') },
   check: async () => { throw new Error('connection refused') }
 }
 
@@ -85,6 +86,12 @@ test('Redis keeps answers for 24 hours after they were last used', { skip }, asy
 
   assert.equal(await redis.get('no-such-session'), undefined)
   await redis.check()
+})
+
+test('Redis deletes answers when the visitor begins again', { skip }, async () => {
+  await redis.set('b', { companySearch: 'example' })
+  await redis.delete('b')
+  assert.equal(await inspect.exists(`${prefix}b`), 0)
 })
 
 test('the questions can be answered with the answers kept in Redis', { skip }, async () => {

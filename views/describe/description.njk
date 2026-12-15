@@ -22,6 +22,8 @@
     <li>whether your business could pay part of the costs itself</li>
   </ul>
 
+  {# autocomplete "off" also stops the browser putting the description back
+     into the box when the visitor goes Back after starting again. #}
   <form method="post" action="/describe" novalidate>
     {{ govukCharacterCount({
       label: { text: "Describe your business and what you need", classes: "govuk-label--m" },
@@ -31,6 +33,7 @@
       rows: 8,
       maxlength: maxLength,
       value: value,
+      attributes: { autocomplete: "off" },
       errorMessage: error and { text: error.text }
     }) }}
 

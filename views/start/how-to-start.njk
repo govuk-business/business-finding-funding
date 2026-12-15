@@ -1,0 +1,32 @@
+{% extends "journey/layout.njk" %}
+
+{# The wording is a first draft, to be agreed with design and user research
+   (FF-214). #}
+{% set title = "How do you want to tell us about your business?" %}
+
+{% block page %}
+  <form method="post" action="/how-to-start" novalidate>
+    {{ govukRadios({
+      name: "route",
+      idPrefix: "route",
+      fieldset: { legend: { text: title, isPageHeading: true, classes: "govuk-fieldset__legend--l" } },
+      items: [
+        {
+          value: "questions",
+          text: "Answer a few questions",
+          hint: { text: "Find your company on Companies House, then answer questions about where it is, what it does and what you need. It takes about 2 minutes." },
+          checked: value == "questions"
+        },
+        {
+          value: "describe",
+          text: "Describe it in your own words",
+          hint: { text: "Write about your business and what you need funding for. We use artificial intelligence (AI) to read it and fill in the answers. You can answer the questions instead if you prefer." },
+          checked: value == "describe"
+        }
+      ],
+      errorMessage: error and { text: error.text }
+    }) }}
+
+    {{ govukButton({ text: "Continue" }) }}
+  </form>
+{% endblock %}

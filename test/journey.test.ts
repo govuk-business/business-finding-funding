@@ -49,11 +49,11 @@ function form (entries: Array<[string, string]>): URLSearchParams {
   return new URLSearchParams(entries)
 }
 
-test('start page links to the first question', async () => {
+test('start page begins again at the first question', async () => {
   const body = await (await browser().get('/')).text()
 
   assert.match(body, /<h1 class="govuk-heading-xl">Find funding for your business<\/h1>/)
-  assert.match(body, /href="\/business-name"[^>]*>\s*Start now/)
+  assert.match(body, /href="\/start"[^>]*>\s*Start now/)
 })
 
 test('finding the company and using its registered address', async () => {
