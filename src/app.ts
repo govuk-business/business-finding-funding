@@ -20,6 +20,7 @@ import { passwordProtection } from './password'
 import { PostcodesIo, type PostcodeLookup } from './postcodes'
 import { MemoryStore, redisStore, session, type SessionStore } from './session'
 import { asksHowToStart, startPage, startRoutes } from './start'
+import { webSecurity } from './web-security'
 
 const govukFrontendDist = path.join(path.dirname(require.resolve('govuk-frontend/package.json')), 'dist')
 
@@ -132,11 +133,9 @@ export function createApp (config: Config, services: Services = createServices(c
   })
   app.set('view engine', 'njk')
 
-  // This is an experiment, so keep it out of search results.
-  app.use((req, res, next) => {
-    res.set('X-Robots-Tag', 'noindex, nofollow')
-    next()
-  })
+  // Security headers, and keeping the website out of search results. See
+  // src/web-security.ts.
+  app.use(webSecurity({ production: config.production }))
 
   // Before the redirect to HTTPS and the password, because Kubernetes checks
   // the app's health with plain HTTP, and a deploy checks it without the
@@ -163,10 +162,6 @@ export function createApp (config: Config, services: Services = createServices(c
       res.sendFile(path.join(govukFrontendDist, 'govuk', file))
     })
   }
-
-  app.get('/robots.txt', (req, res) => {
-    res.type('text/plain').send('User-agent: *\nDisallow: /\n')
-  })
 
   const describe = Boolean(services.interpreter)
   const start = { describe, choice: config.startChoice }

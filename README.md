@@ -61,6 +61,7 @@ Every response also sends an `X-Robots-Tag: noindex, nofollow` header so the sit
 | `src/app.ts`         | Creates the Express application from those settings             |
 | `src/server.ts`      | Starts the application on a port. The only file tied to running as a long-lived server |
 | `src/password.ts`    | Shared password protection                                      |
+| `src/web-security.ts` | Security headers, as in the Funding admin. See [Security headers](#security-headers) |
 | `src/session.ts`     | Keeps the visitor's answers in Redis. See [Visitors' answers](#visitors-answers) |
 | `src/companies-house.ts` | Searches for companies and gets their details from Companies House |
 | `src/postcodes.ts`   | Checks postcodes and finds their local authority using [postcodes.io](https://postcodes.io/) |
@@ -428,6 +429,20 @@ To set it up in [GOV.UK Notify](https://www.notifications.service.gov.uk/):
 
 2. Set `NOTIFY_RESULTS_TEMPLATE_ID` to the template's ID.
 3. Create an API key under **API integration > API keys** and set it as `NOTIFY_API_KEY`. While the Notify service is in trial mode, use a **Team and guest list** key. Emails can then only go to members of the Notify team and addresses on its guest list. Anyone else is told that the site is a trial.
+
+## Security headers
+
+Every response has security headers, set by [helmet](https://helmet.js.org/) in `src/web-security.ts`, the same as the Funding admin's. They:
+
+- set a content security policy that only lets the website's own files run, and the scripts written into a page that carry that response's nonce
+- stop other websites showing these pages in a frame
+- stop forms sending anywhere but this website
+- in production, tell browsers to use only HTTPS
+- keep the website out of search results
+
+A script or style element written into a page needs `nonce="{{ cspNonce }}"`, or the browser will not use it. A `style` attribute, or an event handler such as `onclick`, is always blocked: use a class and the GOV.UK Frontend styles instead. `test/security-headers.test.ts` checks every template in `views/` for these, and checks the rendered pages along the journey, the error pages and the choice of how to start. Do not weaken the policy to make something work.
+
+`/robots.txt` is answered before the redirect to HTTPS and the password, as in the Funding admin, so search engines are always told to stay away.
 
 ## Password protection
 

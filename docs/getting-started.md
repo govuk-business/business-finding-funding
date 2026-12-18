@@ -125,7 +125,7 @@ Read these, in this order.
 
 | File | What to notice |
 | ---- | -------------- |
-| `package.json` | The commands under `scripts`, and the six libraries the website runs on |
+| `package.json` | The commands under `scripts`, and the seven libraries the website runs on |
 | `src/server.ts` | Where it starts: read the settings, build the app, listen, and stop cleanly when asked |
 | `src/config.ts` | Every setting, read in one place |
 | `src/app.ts` | Which version of each outside service is used, and the order a request passes through |

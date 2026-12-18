@@ -35,7 +35,7 @@ The website holds no data of its own. Answers are kept in Redis for a day, and t
 | Tests | Node.js's own test runner |
 | Hosting | Heroku, then the GOV.UK Business platform on AWS |
 
-There are six libraries the website runs on: Express, Nunjucks, GOV.UK Frontend, a Redis client, the client for the AI model, and the HMPPS monitoring package for the health checks. Everything else is written here or comes with Node.js.
+There are seven libraries the website runs on: Express, Nunjucks, GOV.UK Frontend, a Redis client, the client for the AI model, the HMPPS monitoring package for the health checks, and helmet for the security headers. Everything else is written here or comes with Node.js.
 
 ## How it starts
 
@@ -54,12 +54,12 @@ Every request goes through the same steps, in the order they are written in `cre
 
 | Order | Step | Where |
 | ----- | ---- | ----- |
-| 1 | Add a header that keeps the site out of search results | `src/app.ts` |
+| 1 | Add the security headers, and the header that keeps the site out of search results. Answer `/robots.txt`, before the HTTPS redirect and the password, so search engines are always told to stay away | `src/web-security.ts` |
 | 2 | `/health`, `/ping` and `/info`, before the HTTPS redirect and the password, because Kubernetes checks them over plain HTTP | `src/health.ts` |
 | 3 | In production, send plain HTTP to HTTPS | `src/app.ts` |
 | 4 | Ask for the shared password, unless the path is an open one | `src/password.ts` |
 | 5 | Serve GOV.UK Frontend's styles, scripts, fonts and images from `/assets` | `src/app.ts` |
-| 6 | `/robots.txt` and the start page | `src/app.ts` |
+| 6 | The start page | `src/app.ts` |
 | 7 | The question pages | `src/journey/routes.ts` |
 | 8 | The pages for describing a business, if the AI step is available | `src/describe/routes.ts` |
 | 9 | Results, shortlist and the emailed link | `src/funding/routes.ts` |
@@ -223,6 +223,7 @@ The [README](../README.md#deploy-to-heroku) has the detail.
 - **Do not let the browser keep answers.** Any route that uses the session is sent with `Cache-Control: no-store`, and its page asks the service again if the browser shows its own copy on Back. A box where a visitor types freely, and the company name box on the first question, have `autocomplete: "off"`, so the browser does not put the text back. Put a new page that shows answers behind the session, and it gets the first two.
 - **Read settings in one place**, `src/config.ts`.
 - **Give every outside service an interface**, with a real version, a made-up one, and one that fails clearly.
+- **Give every script written into a page the nonce**: `<script nonce="{{ cspNonce }}">`. The content security policy blocks any script without it, and any `style` attribute or event handler such as `onclick`. See "Security headers" in the README.
 - **Use GOV.UK Frontend components** for pages, and follow the [GOV.UK Design System](https://design-system.service.gov.uk/) patterns: an error summary on every form, and "Error:" at the start of the page title when there is one.
 
 ## Things that catch people out
