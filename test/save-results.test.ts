@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict'
 import crypto from 'node:crypto'
 import { after, before, test } from 'node:test'
-import { decryptAnswers, encryptAnswers, linkExpiry } from '../src/funding/results-link'
-import type { Answers } from '../src/journey/answers'
-import { FakeNotify, NotifyApi, NotifyError, type Notify } from '../src/notify'
+import { decryptAnswers, encryptAnswers, linkExpiry } from '../server/routes/funding/resultsLink'
+import type { Answers } from '../server/routes/journey/answers'
+import { FakeNotify, NotifyApi, NotifyError, type Notify } from '../server/data/notify'
 import { answerEverything, Browser, startServer, type TestServer } from './helpers'
 
 const SECRET = 'test-session-secret'

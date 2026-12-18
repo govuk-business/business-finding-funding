@@ -3,12 +3,12 @@
 
 import assert from 'node:assert/strict'
 import { after, afterEach, before, beforeEach, test } from 'node:test'
-import { FundingApi } from '../src/funding/source'
-import { loadFunding } from '../src/funding/schemes'
-import { loadConfig } from '../src/config'
-import { setLogFormat, withRequestId } from '../src/log'
-import { NotifyError, missingNotify, type Notify } from '../src/notify'
-import { MemoryStore } from '../src/session'
+import { FundingApi } from '../server/data/funding/source'
+import { loadFunding } from '../server/data/funding/schemes'
+import { loadConfig } from '../server/config'
+import { setLogFormat, withRequestId } from '../logger'
+import { NotifyError, missingNotify, type Notify } from '../server/data/notify'
+import { MemoryStore } from '../server/middleware/session'
 import { answerEverything, Browser, startServer, type TestServer } from './helpers'
 
 // The request log: one JSON line for each request, in production's format.

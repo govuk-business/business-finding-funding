@@ -2,8 +2,8 @@ import assert from 'node:assert/strict'
 import type { AddressInfo } from 'node:net'
 import { after, before, test } from 'node:test'
 import express from 'express'
-import { loadFunding, type FundingData } from '../src/funding/schemes'
-import { FundingApi } from '../src/funding/source'
+import { loadFunding, type FundingData } from '../server/data/funding/schemes'
+import { FundingApi } from '../server/data/funding/source'
 import { answerEverything, Browser, startServer, type TestServer } from './helpers'
 
 // Stands in for the funding data API (govuk-business/bus-finding-funding-api),

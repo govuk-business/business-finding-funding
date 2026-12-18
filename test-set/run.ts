@@ -1,11 +1,16 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { parseArgs } from 'node:util'
-import { anthropicClient, AnthropicInterpreter, DEFAULT_MODEL, type Call } from '../src/describe/anthropic'
-import { checkedAnswers, checkedInterpretation, usableQuestion, type Interpreter } from '../src/describe/interpreter'
-import MadeUpInterpreter from '../src/describe/made-up'
-import type { Answers } from '../src/journey/answers'
-import { tidy } from '../src/journey/steps'
+import { anthropicClient, AnthropicInterpreter, DEFAULT_MODEL, type Call } from '../server/data/interpreter/anthropic'
+import {
+  checkedAnswers,
+  checkedInterpretation,
+  usableQuestion,
+  type Interpreter,
+} from '../server/data/interpreter/interpreter'
+import MadeUpInterpreter from '../server/data/interpreter/madeUp'
+import type { Answers } from '../server/routes/journey/answers'
+import { tidy } from '../server/routes/journey/steps'
 import { DESCRIPTIONS_FILE, fileFor, loadTestSet, type Case, type TestSet } from './cases'
 import { listing, report } from './report'
 import { grade, regrade, type Outcome, type Row } from './score'
@@ -36,7 +41,7 @@ const HELP = `Usage: npm run describe:test-set -- [options]
 export type MakeInterpreter = (record: (call: Call) => void) => Interpreter
 
 // What the app would use from what the AI step returned, by the same steps
-// as the pages (see src/describe/routes.ts).
+// as the pages (see server/routes/describe/routes.ts).
 export async function outcomeOf(interpreter: Interpreter, item: Case, today: string): Promise<Outcome> {
   const interpretation = checkedInterpretation(
     await interpreter.interpret({

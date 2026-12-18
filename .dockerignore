@@ -6,6 +6,7 @@
 !.npmrc
 !tsconfig.json
 !tsconfig.build.json
-!src
-!views
+!server.ts
+!logger.ts
+!server
 !data

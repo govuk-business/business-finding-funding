@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict'
 import { after, before, test } from 'node:test'
-import type { Answers } from '../src/journey/answers'
-import { formatAmount, schemeRows } from '../src/funding/format'
-import { coversArea, findFunding, matchScheme } from '../src/funding/match'
-import { checkSchemes, loadFunding, type Scheme } from '../src/funding/schemes'
-import type { Area } from '../src/postcodes'
+import type { Answers } from '../server/routes/journey/answers'
+import { formatAmount, schemeRows } from '../server/routes/funding/format'
+import { coversArea, findFunding, matchScheme } from '../server/routes/funding/match'
+import { checkSchemes, loadFunding, type Scheme } from '../server/data/funding/schemes'
+import type { Area } from '../server/data/postcodes'
 import { answerEverything, Browser, startServer, type TestServer } from './helpers'
 
 const MANCHESTER: Area = {

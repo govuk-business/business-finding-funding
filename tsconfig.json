@@ -13,5 +13,5 @@
     "forceConsistentCasingInFileNames": true,
     "noEmit": true
   },
-  "include": ["src", "test", "test-set"]
+  "include": ["server.ts", "logger.ts", "server", "test", "test-set"]
 }

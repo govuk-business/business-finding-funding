@@ -1,9 +1,9 @@
 import fs from 'node:fs'
 import path from 'node:path'
-import type { Exchange } from '../src/describe/interpreter'
-import { AMOUNTS, PURPOSES, TIMEFRAMES, YES_NO_NOT_SURE, type Option } from '../src/journey/questions'
-import { SECTORS } from '../src/journey/sectors'
-import { normalisePostcode } from '../src/postcodes'
+import type { Exchange } from '../server/data/interpreter/interpreter'
+import { AMOUNTS, PURPOSES, TIMEFRAMES, YES_NO_NOT_SURE, type Option } from '../server/routes/journey/questions'
+import { SECTORS } from '../server/routes/journey/sectors'
+import { normalisePostcode } from '../server/data/postcodes'
 
 // The test set: made-up descriptions of businesses, each with the answers
 // we expect the AI step to fill in. It is kept in descriptions.json so that

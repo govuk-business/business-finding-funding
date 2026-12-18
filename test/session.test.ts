@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import crypto from 'node:crypto'
 import { after, before, test } from 'node:test'
 import { createClient } from '@redis/client'
-import { MemoryStore, redisStore, SESSION_HOURS, type SessionStore } from '../src/session'
+import { MemoryStore, redisStore, SESSION_HOURS, type SessionStore } from '../server/middleware/session'
 import { answerEverything, Browser, startServer } from './helpers'
 
 const HOUR = 60 * 60 * 1000

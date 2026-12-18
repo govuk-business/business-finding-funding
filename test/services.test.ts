@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { CompaniesHouseApi, isCompanyNumber } from '../src/companies-house'
-import { companyStatus, formatDate, tradingHistory } from '../src/journey/format'
-import { normalisePostcode, PostcodesIo } from '../src/postcodes'
+import { CompaniesHouseApi, isCompanyNumber } from '../server/data/companiesHouse'
+import { companyStatus, formatDate, tradingHistory } from '../server/routes/journey/format'
+import { normalisePostcode, PostcodesIo } from '../server/data/postcodes'
 
 // A stand-in for fetch that records the request and returns the given response.
 function fakeFetch(

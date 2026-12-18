@@ -1,12 +1,17 @@
 import assert from 'node:assert/strict'
 import { after, before, test } from 'node:test'
 import Anthropic from '@anthropic-ai/sdk'
-import { anthropicClient, AnthropicInterpreter, type MessagesClient } from '../src/describe/anthropic'
-import { usableQuestion, type Conversation, type Interpretation, type Interpreter } from '../src/describe/interpreter'
-import limited from '../src/describe/limit'
-import type { Answers } from '../src/journey/answers'
-import { loggable, loggableWithPlace, LoggableError } from '../src/loggable'
-import { FakeNotify } from '../src/notify'
+import { anthropicClient, AnthropicInterpreter, type MessagesClient } from '../server/data/interpreter/anthropic'
+import {
+  usableQuestion,
+  type Conversation,
+  type Interpretation,
+  type Interpreter,
+} from '../server/data/interpreter/interpreter'
+import limited from '../server/data/interpreter/limit'
+import type { Answers } from '../server/routes/journey/answers'
+import { loggable, loggableWithPlace, LoggableError } from '../server/utils/loggable'
+import { FakeNotify } from '../server/data/notify'
 import { Browser, logText, startServer, submitReply, type TestServer } from './helpers'
 
 // What happens when the pages for describing a business are misused: text

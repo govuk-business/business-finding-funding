@@ -1,5 +1,5 @@
-import { label, AMOUNTS, PURPOSES, TIMEFRAMES, YES_NO_NOT_SURE, type Option } from '../src/journey/questions'
-import { SECTORS } from '../src/journey/sectors'
+import { label, AMOUNTS, PURPOSES, TIMEFRAMES, YES_NO_NOT_SURE, type Option } from '../server/routes/journey/questions'
+import { SECTORS } from '../server/routes/journey/sectors'
 import type { Case, ExpectedList, ExpectedOne, TestSet } from './cases'
 import { ANSWERS, isFine, questionsOf, summarise, type Answer, type Row, type Summary } from './score'
 
