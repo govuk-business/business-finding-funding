@@ -8,24 +8,25 @@
 
 # Stage: base image, shared by the other stages. Pinned to an exact version
 # and digest. Dependabot keeps it up to date (see .github/dependabot.yml).
-FROM node:24.24.0-alpine3.24@sha256:0a86784c21bbebb1d901d01fcfb06659da580c0d7e81a712d93e4fa2fb3a89f0 AS base
+FROM node:26.15.0-alpine3.24@sha256:5ad993aa6dbdfde1ee44f2e9d3cfba127e9985815965d4269b7ade77b54a8392 AS base
 
 WORKDIR /app
 
 # Stage: compile the TypeScript
 FROM base AS build
 
-COPY package.json package-lock.json ./
+COPY package.json package-lock.json .npmrc ./
 
-# Packages' install scripts are not run, as a defence against a compromised
-# package. None of the app's dependencies needs them.
-RUN npm ci --ignore-scripts --no-audit --no-fund
+# .npmrc refuses any package's install script that "allowScripts" in
+# package.json does not allow, as a defence against a compromised package,
+# and checks the Node.js and npm versions.
+RUN npm ci --no-audit --no-fund
 
 COPY tsconfig.json tsconfig.build.json ./
 COPY src ./src
 
 RUN npm run build \
-  && npm prune --omit=dev --ignore-scripts --no-audit --no-fund
+  && npm prune --omit=dev --no-audit --no-fund
 
 # Stage: the image that runs. Heroku calls it "web".
 FROM base AS web

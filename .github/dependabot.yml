@@ -4,10 +4,17 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    # The same wait as min-release-age in .npmrc.
+    cooldown:
+      default-days: 7
     ignore:
       # Keep the Node.js type definitions on the same major version as the
       # Node.js runtime (engines.node in package.json). Upgrade both together.
       - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
+      # Moves with the HMPPS TypeScript template, whose lint rules
+      # have to support it first.
+      - dependency-name: typescript
         update-types: ["version-update:semver-major"]
 
   - package-ecosystem: github-actions

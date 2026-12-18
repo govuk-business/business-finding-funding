@@ -28,7 +28,7 @@ The website holds no data of its own. Answers are kept in Redis for a day, and t
 | Part | What it is |
 | ---- | ---------- |
 | Language | TypeScript, compiled to JavaScript |
-| Runs on | Node.js 24 |
+| Runs on | Node.js 26 |
 | Web framework | Express 5 |
 | Pages | Nunjucks templates, built from [GOV.UK Frontend](https://design-system.service.gov.uk/) components |
 | Answers | Redis, or memory on a laptop |

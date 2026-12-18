@@ -8,7 +8,7 @@ It is written for a developer who knows Java and has not used TypeScript or Node
 
 | You need | Why | How to check |
 | -------- | --- | ------------ |
-| Node.js 24 | It runs the code, as the JVM runs Java | `node -v` shows `v24` |
+| Node.js 26 | It runs the code, as the JVM runs Java | `node -v` shows `v26` |
 | npm | It fetches the libraries, as Gradle does. It comes with Node.js | `npm -v` shows a version |
 | Git, and access to the `govuk-business` organisation on GitHub | To get the code and open pull requests | You can open this repository |
 | An internet connection | The postcode pages call a real service, even locally | |
@@ -161,7 +161,8 @@ There is no code formatter and no linter. Match the code around you: two spaces,
 | ------------ | --- | ---------- |
 | `tsx: command not found` or `Cannot find module` as it starts | The libraries are not installed, or `package.json` has changed | Run `npm install` |
 | A postcode page shows "Sorry, there is a problem with the service", and the terminal shows `fetch failed` | Node.js does not trust the department's web filter, or you are offline | See [On a department laptop](#on-a-department-laptop) |
-| `npm install` warns about an unsupported engine | You have a different version of Node.js | Install Node.js 24. See [Installing Node.js](#installing-nodejs) |
+| `npm install` stops with an unsupported engine | You have a different version of Node.js or npm | Install Node.js 26, which comes with a new enough npm. See [Installing Node.js](#installing-nodejs) |
+| `npm install` stops because a package has install scripts | A new package wants to run a script when it is installed | See "Adding a package" in the [README](../README.md#adding-a-package) |
 | `EADDRINUSE` as it starts | Something is already using port 3000, often another copy of the website | Stop it, or run `PORT=3001 npm run dev` |
 | You are sent back to the first question after saving a file | Answers are kept in memory, and the website restarted | Expected. See [Keep your answers between restarts](#keep-your-answers-between-restarts) |
 | The website runs and the tests pass, but GitHub Actions fails | A type error. Running the code does not check types | Run `npm run typecheck` |

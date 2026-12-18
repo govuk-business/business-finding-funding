@@ -458,7 +458,7 @@ In production, plain HTTP requests are redirected to HTTPS.
 
 ## Run it locally
 
-Requires Node.js 24. If you use `nvm` or `fnm`, run `nvm use` or `fnm use` in this folder to pick it up from `.nvmrc`.
+Requires Node.js 26. If you use `nvm` or `fnm`, run `nvm use` or `fnm use` in this folder to pick it up from `.nvmrc`.
 
 ```sh
 npm install
@@ -557,14 +557,26 @@ To stop it, run the same command with `down` in place of `up --build`.
 About the image:
 
 - it is built in stages, so the final image holds only the compiled code, its production dependencies and the files it reads when it runs
-- it is based on Node.js 24 on Alpine Linux, pinned to an exact version, and Dependabot keeps it up to date
+- it is based on Node.js 26 on Alpine Linux, the same image as the Funding admin's, pinned to an exact version, and Dependabot keeps it up to date
 - it runs as an unprivileged user and cannot change its own files
-- packages' install scripts are not run when it is built, as a defence against a compromised package
+- it uses the same package protections as a laptop (see [Adding a package](#adding-a-package))
 - it needs `BUILD_NUMBER`, `GIT_REF` and `GIT_BRANCH` build arguments, so every image says what it was built from. `/health` and `/info` show them. `compose.yaml` sets them to `local`
 - when asked to stop, as Heroku and Kubernetes do before they replace it, it finishes the requests in progress first
 - `.dockerignore` lists the only files the image is built from, so `.env` files and local `node_modules` never go into it
 
 GitHub Actions builds the image on every pull request, starts it with Redis, and checks that `/health` is `UP` with the commit being tested, and that the start page and its styles load (the `docker` check). The image is only published to Heroku's container registry, when it is deployed.
+
+## Adding a package
+
+Think first about whether it is needed. `.npmrc` sets the same protections against compromised packages as the Funding admin and the HMPPS template:
+
+- `npm install` saves the exact version, not a range
+- a release must be 7 days old before it is used, so problems with it are likely to have been found
+- a package cannot come straight from a git repository
+- the Node.js and npm versions must match `engines` in `package.json`
+- a package cannot run a script when it is installed unless `allowScripts` in `package.json` says so
+
+If a new package wants to run an install script, `npm install` stops. Add it to `allowScripts` as `false`, and check that the website still builds and its tests pass. Only allow a script, with `true`, if the package does not work without it and you have read what the script does.
 
 ## Checks
 
