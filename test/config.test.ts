@@ -5,6 +5,9 @@ import { loadConfig } from '../src/config'
 test('config uses defaults when nothing is set', () => {
   assert.deepEqual(loadConfig({}), {
     port: 3000,
+    buildNumber: 'local',
+    gitRef: 'local',
+    branchName: 'local',
     production: false,
     sitePassword: undefined,
     sessionSecret: undefined,
@@ -28,6 +31,9 @@ test('config reads settings from the environment', () => {
   assert.deepEqual(
     loadConfig({
       PORT: '8080',
+      BUILD_NUMBER: '123',
+      GIT_REF: 'abc123',
+      GIT_BRANCH: 'main',
       NODE_ENV: 'production',
       SITE_PASSWORD: 'secret',
       SESSION_SECRET: 'session',
@@ -47,6 +53,9 @@ test('config reads settings from the environment', () => {
     }),
     {
       port: 8080,
+      buildNumber: '123',
+      gitRef: 'abc123',
+      branchName: 'main',
       production: true,
       sitePassword: 'secret',
       sessionSecret: 'session',

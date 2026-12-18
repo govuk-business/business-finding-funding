@@ -29,6 +29,16 @@ test('site is unavailable if SITE_PASSWORD is not set', async () => {
   assert.match(await res.text(), /SITE_PASSWORD is not set/)
 })
 
+test('the health check fails if SITE_PASSWORD is not set, so a deploy without it is rolled back', async () => {
+  const health = await fetch(`${server.baseUrl}/health`)
+  const body = await health.json() as { status: string, components: Record<string, { status: string }> }
+
+  assert.equal(health.status, 500)
+  assert.equal(body.status, 'DOWN')
+  assert.equal(body.components.sitePassword.status, 'DOWN')
+  assert.equal((await fetch(`${server.baseUrl}/ping`)).status, 200)
+})
+
 test('journey pages show the error page if SESSION_SECRET is not set', async () => {
   const unconfigured = await startServer({ production: true, sitePassword: 'secret', sessionSecret: undefined })
   const headers = { 'X-Forwarded-Proto': 'https' }

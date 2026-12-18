@@ -35,7 +35,7 @@ The website holds no data of its own. Answers are kept in Redis for a day, and t
 | Tests | Node.js's own test runner |
 | Hosting | Heroku, then the GOV.UK Business platform on AWS |
 
-There are five libraries the website runs on: Express, Nunjucks, GOV.UK Frontend, a Redis client and the client for the AI model. Everything else is written here or comes with Node.js.
+There are six libraries the website runs on: Express, Nunjucks, GOV.UK Frontend, a Redis client, the client for the AI model, and the HMPPS monitoring package for the health checks. Everything else is written here or comes with Node.js.
 
 ## How it starts
 
@@ -55,17 +55,18 @@ Every request goes through the same steps, in the order they are written in `cre
 | Order | Step | Where |
 | ----- | ---- | ----- |
 | 1 | Add a header that keeps the site out of search results | `src/app.ts` |
-| 2 | In production, send plain HTTP to HTTPS | `src/app.ts` |
-| 3 | Ask for the shared password, unless the path is an open one | `src/password.ts` |
-| 4 | Serve GOV.UK Frontend's styles, scripts, fonts and images from `/assets` | `src/app.ts` |
-| 5 | `/robots.txt`, `/health`, `/info` and the start page | `src/app.ts` |
-| 6 | The question pages | `src/journey/routes.ts` |
-| 7 | The pages for describing a business, if the AI step is available | `src/describe/routes.ts` |
-| 8 | Results, shortlist and the emailed link | `src/funding/routes.ts` |
-| 9 | Anything not matched: the "Page not found" page | `src/app.ts` |
-| 10 | Any error: the "Sorry, there is a problem" page | `src/app.ts` |
+| 2 | `/health`, `/ping` and `/info`, before the HTTPS redirect and the password, because Kubernetes checks them over plain HTTP | `src/health.ts` |
+| 3 | In production, send plain HTTP to HTTPS | `src/app.ts` |
+| 4 | Ask for the shared password, unless the path is an open one | `src/password.ts` |
+| 5 | Serve GOV.UK Frontend's styles, scripts, fonts and images from `/assets` | `src/app.ts` |
+| 6 | `/robots.txt` and the start page | `src/app.ts` |
+| 7 | The question pages | `src/journey/routes.ts` |
+| 8 | The pages for describing a business, if the AI step is available | `src/describe/routes.ts` |
+| 9 | Results, shortlist and the emailed link | `src/funding/routes.ts` |
+| 10 | Anything not matched: the "Page not found" page | `src/app.ts` |
+| 11 | Any error: the "Sorry, there is a problem" page | `src/app.ts` |
 
-Steps 6 to 8 each load the visitor's answers before their own pages, and only for their own pages. That is why the start page and `/health` work without Redis.
+Steps 7 to 9 each load the visitor's answers before their own pages, and only for their own pages. That is why the start page and `/health` work without Redis.
 
 A form page works the same way every time:
 
@@ -209,9 +210,9 @@ The [README](../README.md#describing-your-business-in-your-own-words) covers thi
 
 ## Build and deployment
 
-GitHub Actions checks the types, builds and runs the tests on every pull request. It also builds the container image and checks it starts.
+GitHub Actions checks the types, builds and runs the tests on every pull request. It also builds the container image, starts it and checks it is healthy.
 
-A merge to `main` deploys to Heroku once the tests pass. Heroku builds the website from the source, with its own support for Node.js. It does not use the `Dockerfile`. The deploy script waits for the new version, checks `/health`, and goes back to the previous version if the check fails.
+A merge to `main` deploys to Heroku once the tests and the container check pass. The deploy script builds the container image from the `Dockerfile`, pushes it to Heroku and releases it, the same way as the Funding admin. It waits for the new version, checks that `/health` is `UP` and comes from the commit that was deployed, and goes back to the previous version if the check fails.
 
 The [README](../README.md#deploy-to-heroku) has the detail.
 
@@ -230,5 +231,4 @@ The [README](../README.md#deploy-to-heroku) has the detail.
 - **The check answers page has no form.** Its button is a link to the results.
 - **The postcode pages need the internet**, even on a laptop, because they always use the real service.
 - **Answers are lost on a laptop every time you save a file**, unless you set `REDIS_URL` and `SESSION_SECRET`.
-- **In production, a missing setting does not always stop the website.** Without `SITE_PASSWORD` every page, and the health check, returns 503. Without `REDIS_URL` the health check still passes, and the question pages fail. Without `FUNDING_API_URL` the made-up schemes are shown.
-- **The `Dockerfile` is not what runs on Heroku.** It is used for running locally and in GitHub Actions.
+- **In production, a missing setting does not always stop the website.** Without `SITE_PASSWORD` every page returns 503, and the health check reports `DOWN`. Without `REDIS_URL` the health check still passes, and the question pages fail. Without `FUNDING_API_URL` the made-up schemes are shown.

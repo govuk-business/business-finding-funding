@@ -9,11 +9,11 @@ on:
 permissions:
   contents: read
 
-# All jobs use Ubuntu 26.04, the same version as Heroku's heroku-26 stack,
-# rather than ubuntu-latest, so the version only changes when we change it.
-# Change it here when the Heroku stack changes.
+# All jobs use Ubuntu 26.04 rather than ubuntu-latest, so the version only
+# changes when we change it.
 
 jobs:
+  # The rule that protects main needs this job to pass, by its name.
   test:
     runs-on: ubuntu-26.04
     timeout-minutes: 10
@@ -31,10 +31,15 @@ jobs:
       TEST_REDIS_URL: redis://localhost:6379
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: 24.x
+          node-version-file: .nvmrc
+          # The version kept on the runner can be older than the one the
+          # container image uses.
+          check-latest: true
           cache: npm
 
       - run: npm ci
@@ -45,8 +50,9 @@ jobs:
 
       - run: npm test
 
-  # Builds the container image and checks it starts and passes its health
-  # check, using compose.yaml. See "Run it in Docker" in README.md.
+  # Builds the container image, starts it with compose.yaml, and checks that
+  # it is healthy, is the commit being tested, and serves its pages and
+  # styles. See "Run it in Docker" in README.md.
   docker:
     runs-on: ubuntu-26.04
     timeout-minutes: 15
@@ -56,9 +62,17 @@ jobs:
       GIT_BRANCH: ${{ github.head_ref || github.ref_name }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Build the image and start it
         run: docker compose --profile app up --build --wait --wait-timeout 180
+
+      - name: Check it
+        run: |
+          curl --silent --fail-with-body http://127.0.0.1:3000/health | jq --exit-status --arg ref "$GIT_REF" '.status == "UP" and .components.redis.status == "UP" and .build.gitRef == $ref'
+          curl --silent --fail-with-body http://127.0.0.1:3000/ | grep --quiet 'Find funding for your business'
+          curl --silent --fail --output /dev/null http://127.0.0.1:3000/assets/govuk-frontend.min.css
 
       - name: Show the logs
         if: failure()
@@ -68,23 +82,30 @@ jobs:
         if: always()
         run: docker compose --profile app down --volumes
 
-  # Deploys main to Heroku once the tests pass. Run the workflow by hand
-  # on main to redeploy without a code change.
+  # Deploys main to Heroku, as a container image, once the tests and the
+  # container check pass. Run the workflow by hand on main to deploy again
+  # without a code change. See "Deploy to Heroku" in README.md.
   deploy:
-    needs: test
+    needs: [test, docker]
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     runs-on: ubuntu-26.04
-    timeout-minutes: 20
+    timeout-minutes: 30
     environment:
       name: heroku
-      url: https://govuk-business-finding-funding-906e3c5bb434.herokuapp.com/
+      url: ${{ steps.deploy.outputs.url }}
+    # One at a time, and a deploy that has started is never stopped part way.
     concurrency:
       group: deploy-heroku
       cancel-in-progress: false
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
-      - run: scripts/deploy-heroku.sh
+      - id: deploy
+        run: scripts/deploy-heroku.sh
         env:
           HEROKU_API_KEY: ${{ secrets.HEROKU_API_KEY }}
           HEROKU_APP_NAME: govuk-business-finding-funding
+          BUILD_NUMBER: ${{ github.run_number }}
+          GIT_BRANCH: ${{ github.ref_name }}

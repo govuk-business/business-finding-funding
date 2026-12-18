@@ -6,7 +6,8 @@ import { log } from './log'
 
 const COOKIE_NAME = 'site-password'
 const COOKIE_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000
-const OPEN_PATHS = ['/password', '/health', '/robots.txt']
+// The health checks are set up before the password, in src/app.ts.
+const OPEN_PATHS = ['/password', '/robots.txt']
 
 interface PasswordOptions {
   password?: string

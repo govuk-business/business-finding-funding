@@ -1,5 +1,6 @@
-# Find funding for your business as a container image. See "Run it in Docker"
-# in README.md.
+# Find funding for your business as a container image. The same image runs on
+# a laptop, on Heroku and, later, on Kubernetes. See "Run it in Docker" in
+# README.md.
 #
 # Built in stages: the build stage compiles the TypeScript, and the final
 # image holds only the compiled app, its production dependencies and the
@@ -8,15 +9,6 @@
 # Stage: base image, shared by the other stages. Pinned to an exact version
 # and digest. Dependabot keeps it up to date (see .github/dependabot.yml).
 FROM node:24.24.0-alpine3.24@sha256:0a86784c21bbebb1d901d01fcfb06659da580c0d7e81a712d93e4fa2fb3a89f0 AS base
-
-ARG BUILD_NUMBER
-ARG GIT_REF
-ARG GIT_BRANCH
-
-# Every image must say what it was built from.
-RUN test -n "$BUILD_NUMBER" || (echo "BUILD_NUMBER not set" && false)
-RUN test -n "$GIT_REF" || (echo "GIT_REF not set" && false)
-RUN test -n "$GIT_BRANCH" || (echo "GIT_BRANCH not set" && false)
 
 WORKDIR /app
 
@@ -35,12 +27,17 @@ COPY src ./src
 RUN npm run build \
   && npm prune --omit=dev --ignore-scripts --no-audit --no-fund
 
-# Stage: the image that runs
-FROM base
+# Stage: the image that runs. Heroku calls it "web".
+FROM base AS web
 
 ARG BUILD_NUMBER
 ARG GIT_REF
 ARG GIT_BRANCH
+
+# Every image must say what it was built from.
+RUN test -n "$BUILD_NUMBER" || (echo "BUILD_NUMBER not set" && false)
+RUN test -n "$GIT_REF" || (echo "GIT_REF not set" && false)
+RUN test -n "$GIT_BRANCH" || (echo "GIT_BRANCH not set" && false)
 
 ENV NODE_ENV=production \
     BUILD_NUMBER=${BUILD_NUMBER} \

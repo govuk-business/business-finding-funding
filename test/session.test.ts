@@ -36,8 +36,10 @@ test('the health check fails, and the questions show the error page, if answers 
 
   try {
     const health = await fetch(`${site.baseUrl}/health`)
-    assert.equal(health.status, 503)
-    assert.deepEqual(await health.json(), { status: 'error' })
+    assert.equal(health.status, 500)
+    const body = await health.json() as { status: string, components: unknown }
+    assert.equal(body.status, 'DOWN')
+    assert.deepEqual(body.components, { redis: { status: 'DOWN' } })
 
     const res = await new Browser(site.baseUrl).post('/business-name', { companyName: 'example' })
     assert.equal(res.status, 500)
@@ -46,6 +48,25 @@ test('the health check fails, and the questions show the error page, if answers 
     assert.equal((await fetch(`${site.baseUrl}/`)).status, 200, 'the start page still works')
   } finally {
     site.close()
+  }
+})
+
+test('the health check fails at once, rather than waiting, if Redis cannot be reached', async () => {
+  const error = console.error
+  console.error = () => {}
+  const unreachable = redisStore('redis://127.0.0.1:1')
+  const site = await startServer({}, { sessions: unreachable })
+
+  try {
+    const started = Date.now()
+    const health = await fetch(`${site.baseUrl}/health`)
+    assert.equal(health.status, 500)
+    assert.equal((await health.json() as { status: string }).status, 'DOWN')
+    assert.ok(Date.now() - started < 1000)
+  } finally {
+    site.close()
+    await unreachable.close()
+    console.error = error
   }
 })
 
@@ -108,7 +129,7 @@ test('the questions can be answered with the answers kept in Redis', { skip }, a
     const saved = JSON.parse(await inspect.get(`${prefix}${id}`) ?? '{}')
     assert.equal(saved.company.name, 'EXAMPLE BAKERY LIMITED')
 
-    assert.deepEqual(await (await fetch(`${site.baseUrl}/health`)).json(), { status: 'ok' })
+    assert.equal((await (await fetch(`${site.baseUrl}/health`)).json() as { status: string }).status, 'UP')
   } finally {
     site.close()
   }

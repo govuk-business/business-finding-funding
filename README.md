@@ -2,7 +2,7 @@
 
 The Find funding for your business service, owned by the GOV.UK Business team (code owners: `@govuk-business/govuk-business-finding-funding-dev`). It is being built from the pages and content tested in the pilot prototype.
 
-It is written in [TypeScript](https://www.typescriptlang.org/) and built with [Express](https://expressjs.com/), [Nunjucks](https://mozilla.github.io/nunjucks/) and the [GOV.UK Design System](https://design-system.service.gov.uk/) (`govuk-frontend`). It runs on Heroku.
+It is written in [TypeScript](https://www.typescriptlang.org/) and built with [Express](https://expressjs.com/), [Nunjucks](https://mozilla.github.io/nunjucks/) and the [GOV.UK Design System](https://design-system.service.gov.uk/) (`govuk-frontend`). It runs on Heroku, as a container image.
 
 It asks about the visitor's company, using Companies House, the local authority area they want funding in, and what they need the funding for. It then shows funding schemes that match, which they can add to a shortlist.
 
@@ -45,8 +45,9 @@ This README is the reference for settings, routes, the AI step and deployment.
 | `/save-results` | Emails a link to the results and shortlist. See [Emailing a link to the results](#emailing-a-link-to-the-results) |
 | `/saved-results/*` | Where the emailed link goes. Brings back the answers and shows the results |
 | `/password`   | Asks for the site password                           |
-| `/health`     | Health check that returns `{"status":"ok"}`, or `{"status":"error"}` with status 503 if Redis cannot be reached |
-| `/info`       | App version, Node.js version, Heroku stack and operating system (needs the password) |
+| `/health`     | Health check. Returns `"status": "UP"`, or `"DOWN"` with status 500 if Redis cannot be reached or, in production, `SITE_PASSWORD` is not set. Also gives the build number and commit that are running |
+| `/ping`       | Says the app is running, without checking anything else. For Kubernetes to call |
+| `/info`       | The build number, branch and how long the app has been running |
 | `/robots.txt` | Stops search engines crawling the site               |
 | `/assets/*`   | GOV.UK Frontend styles, scripts, fonts and images    |
 
@@ -83,7 +84,7 @@ Every response also sends an `X-Robots-Tag: noindex, nofollow` header so the sit
 | `src/notify.ts`      | Sends emails using [GOV.UK Notify](https://www.notifications.service.gov.uk/) |
 | `data/funding-schemes.json` | Made-up funding schemes, used locally and in the tests |
 | `test-set/`          | Made-up business descriptions with the answers expected from the AI step, and the script that runs them. See [The test set](#the-test-set) |
-| `src/info.ts`        | Builds the `/info` response                                     |
+| `src/health.ts`      | The `/health`, `/ping` and `/info` checks, from the [HMPPS monitoring package](https://github.com/ministryofjustice/hmpps-typescript-lib/tree/main/packages/monitoring), as in the Funding admin |
 | `views/`             | Nunjucks page templates                                         |
 | `test/`              | Tests, written in TypeScript                                    |
 
@@ -358,7 +359,7 @@ When running locally, all of them are optional:
 - without `REDIS_URL`, answers are kept in the app's memory and lost when it restarts
 - without `ANTHROPIC_API_KEY`, the route for describing a business in your own words uses a made-up AI step. See [The AI step](#the-ai-step)
 
-In production, the question pages show an error page if `SESSION_SECRET`, `REDIS_URL` or `COMPANIES_HOUSE_API_KEY` is missing, and the reason is written to the logs. The start page and `/health` still work.
+In production, the question pages show an error page if `SESSION_SECRET`, `REDIS_URL` or `COMPANIES_HOUSE_API_KEY` is missing, and the reason is written to the logs. The start page and `/health` still work. Without `SITE_PASSWORD`, every page returns 503 and `/health` reports `DOWN`, so a deploy without it is rolled back.
 
 If `ANTHROPIC_API_KEY` is missing in production, the route for describing a business in your own words is not offered. The rest of the service works as normal.
 
@@ -368,7 +369,7 @@ The postcode lookup uses the public postcodes.io API and needs no key.
 
 ## Logs
 
-In production, which means any deployed copy, the app writes its logs as JSON, one object to a line, in the [Elastic Common Schema](https://www.elastic.co/guide/en/ecs/current/index.html), the same shape as the funding data API's, so a log service can search both by field. Locally it writes plain text. "Production" here is `NODE_ENV=production`, which is how the app runs rather than which environment it is: Heroku's Node.js support sets it for every app, and the container image sets it, so a test or staging environment writes JSON too. Environments differ by their settings, not by `NODE_ENV`. Only a laptop, and `compose.yaml`, which sets `NODE_ENV=development`, get plain text. `LOG_FORMAT` overrides either way. Everything goes through `src/log.ts`: use `log.info`, `log.warn` and `log.error`, not `console`.
+In production, which means any deployed copy, the app writes its logs as JSON, one object to a line, in the [Elastic Common Schema](https://www.elastic.co/guide/en/ecs/current/index.html), the same shape as the funding data API's, so a log service can search both by field. Locally it writes plain text. "Production" here is `NODE_ENV=production`, which is how the app runs rather than which environment it is: the container image sets it, so a test or staging environment writes JSON too. Environments differ by their settings, not by `NODE_ENV`. Only a laptop, and `compose.yaml`, which sets `NODE_ENV=development`, get plain text. `LOG_FORMAT` overrides either way. Everything goes through `src/log.ts`: use `log.info`, `log.warn` and `log.error`, not `console`.
 
 In the JSON format there is **one line for each request**, with:
 
@@ -385,7 +386,7 @@ For example:
 {"@timestamp":"2026-12-10T15:09:19.277Z","log":{"level":"INFO"},"service":{"name":"business-finding-funding"},"message":"GET /results 200 in 41 ms","http":{"request":{"id":"6f0c…","method":"GET"},"response":{"status_code":200}},"url":{"path":"/results"},"event":{"duration":41128708}}
 ```
 
-What is never logged: the address as sent, because it can hold a token or something a visitor typed; the query string; anything a visitor typed (see `src/loggable.ts`); and the visitor's IP address, which is personal data. Heroku's router logs IP addresses, and its `request_id` matches ours, so the two can be matched when that is needed. Files under `/assets` and health checks are only logged when they fail. In the text format, used locally, requests are not logged, to keep the terminal readable. `test/request-log.test.ts` checks all of this.
+What is never logged: the address as sent, because it can hold a token or something a visitor typed; the query string; anything a visitor typed (see `src/loggable.ts`); and the visitor's IP address, which is personal data. Heroku's router logs IP addresses, and its `request_id` matches ours, so the two can be matched when that is needed. Files under `/assets`, `/health` and `/ping` are only logged when they fail. In the text format, used locally, requests are not logged, to keep the terminal readable. `test/request-log.test.ts` checks all of this.
 
 To list the requests on Heroku:
 
@@ -430,7 +431,7 @@ To set it up in [GOV.UK Notify](https://www.notifications.service.gov.uk/):
 
 ## Password protection
 
-All pages ask for a single shared password, except `/health`, `/robots.txt` and `/assets/*`. Once someone enters it, a cookie keeps them signed in for 7 days.
+All pages ask for a single shared password, except `/health`, `/ping`, `/info`, `/robots.txt` and `/assets/*`. None of those shows anything secret. Once someone enters it, a cookie keeps them signed in for 7 days.
 
 The password is set by the `SITE_PASSWORD` environment variable. It is not stored in this repository.
 
@@ -520,7 +521,7 @@ docker compose --profile app up --build -d --wait
 
 ## Run it in Docker
 
-The `Dockerfile` builds the app as a container image, ready for the GOV.UK Business platform. To build it and run it with Redis (requires Docker):
+The `Dockerfile` builds the app as a container image. The same image runs on a laptop, on Heroku and, later, on the GOV.UK Business platform on Kubernetes. To build it and run it with Redis (requires Docker):
 
 ```sh
 docker compose --profile app up --build
@@ -544,10 +545,11 @@ About the image:
 - it is based on Node.js 24 on Alpine Linux, pinned to an exact version, and Dependabot keeps it up to date
 - it runs as an unprivileged user and cannot change its own files
 - packages' install scripts are not run when it is built, as a defence against a compromised package
-- it needs `BUILD_NUMBER`, `GIT_REF` and `GIT_BRANCH` build arguments, so every image says what it was built from. `compose.yaml` sets them to `local`
+- it needs `BUILD_NUMBER`, `GIT_REF` and `GIT_BRANCH` build arguments, so every image says what it was built from. `/health` and `/info` show them. `compose.yaml` sets them to `local`
+- when asked to stop, as Heroku and Kubernetes do before they replace it, it finishes the requests in progress first
 - `.dockerignore` lists the only files the image is built from, so `.env` files and local `node_modules` never go into it
 
-GitHub Actions builds the image and checks it starts and passes its health check on every pull request (the `docker` check). Images are not yet published anywhere.
+GitHub Actions builds the image on every pull request, starts it with Redis, and checks that `/health` is `UP` with the commit being tested, and that the start page and its styles load (the `docker` check). The image is only published to Heroku's container registry, when it is deployed.
 
 ## Checks
 
@@ -564,41 +566,37 @@ docker compose up -d --wait
 TEST_REDIS_URL=redis://localhost:6379 npm test
 ```
 
-GitHub Actions runs all three on every pull request and on each change to `main`, with its own Redis, so the Redis tests always run there (see `.github/workflows/test.yml`). The check is called `test`.
+GitHub Actions runs all three on every pull request and on each change to `main`, with its own Redis, so the Redis tests always run there (see `.github/workflows/pipeline.yml`). The check is called `test`.
 
 ## Deploy to Heroku
 
-Heroku:
-
-- installs all dependencies, runs `npm run build` to compile the TypeScript, then removes the development-only packages
-- uses `Procfile` to start the web process (`npm start`, which runs `node dist/server.js`)
-- uses `engines.node` in `package.json` to choose the Node.js version
-- sets the `PORT` environment variable automatically
-
-The compiled `dist/` folder is not committed to the repository.
-
-The application is deployed to the `govuk-business-finding-funding` app in the `government-digital-service` team.
+The app runs on the Heroku app `govuk-business-finding-funding`, in the `government-digital-service` team, as a container image built from the `Dockerfile`. This is the same way the Funding admin is deployed, and the image is the one that will run on the GOV.UK Business platform. Heroku does not build the code: `engines.node` in `package.json` and the Node.js support Heroku offers are not used. Heroku sets `PORT`, and Heroku Redis sets `REDIS_URL`, as before.
 
 ### How deployment works
 
-Every change merged to `main` is deployed automatically by the `deploy` job in `.github/workflows/test.yml`, once the `test` job has passed. The job runs `scripts/deploy-heroku.sh`, which:
+Every change merged to `main` is deployed once the `test` and `docker` checks pass. The `deploy` job in `.github/workflows/pipeline.yml` runs `scripts/deploy-heroku.sh`, which:
 
-1. packages the commit and uploads it to Heroku
-2. builds it, showing Heroku's build log in the GitHub Actions log
-3. waits for the new release to start, then checks it is still running after Heroku's 60 second start-up limit
-4. requests `/health`, which also checks Redis, and checks it returns `{"status":"ok"}`
+1. builds the image for x86_64, the only kind Heroku runs, with the build number, commit and branch
+2. pushes it to Heroku's container registry
+3. releases it
+4. waits for the new release to start, then checks it is still running after Heroku's 60 second start-up limit
+5. requests `/health`, and checks it is `UP` and comes from the commit that was deployed
 
-If the build fails, the job fails and the previous release keeps running. If the new release does not start, crashes, or does not answer `/health`, the job rolls the app back to the release that was live before, then fails. If the rollback itself fails, the job log says so and shows the command to run by hand: `heroku rollback -a govuk-business-finding-funding`.
+If the build fails, the job fails and the previous release keeps running. If the new release does not start, crashes, or does not answer `/health` as expected, the job puts back the release that was live before, then fails. It does not do so if someone has made a later release in the meantime, for example by changing a setting, because that would undo their change: the job log says so, and shows the command to roll back by hand: `heroku rollback -a govuk-business-finding-funding`.
 
-To redeploy without a code change, run the **Test and deploy** workflow by hand on `main` from the Actions tab.
+`scripts/deploy-heroku.sh` is the same as the Funding admin's. Keep the two the same.
+
+To deploy again without a code change, run the **Test and deploy** workflow by hand on `main` from the Actions tab.
 
 ### Setting up deployment
 
-This only needs doing once, by someone with access to the Heroku app:
+This only needs doing once, by someone with access to the Heroku app and admin access to this repository:
 
 1. Create a Heroku API key for this repository only. In Heroku, go to **Account settings > Applications > Authorizations > Create authorization** and give it a description such as "govuk-business/business-finding-funding deploys". Do not use your personal API key.
 2. In this repository, go to **Settings > Environments > New environment** and create an environment called `heroku`. Under **Deployment branches and tags**, allow only `main`.
 3. In the `heroku` environment, add an environment secret called `HEROKU_API_KEY` containing the key from step 1.
+4. Set the app to run container images: `heroku stack:set container -a govuk-business-finding-funding`. The app keeps running as it is until the next deploy.
+5. Check that nothing else deploys or changes the app in a way the deploy script does not expect: automatic deploys from GitHub are off (under **Deploy**), preboot is off (`heroku features -a govuk-business-finding-funding`), and there is no `BUILD_NUMBER`, `GIT_REF` or `GIT_BRANCH` config var, which would replace the value in the image.
 
 To revoke deploy access, delete the authorisation in Heroku. To rotate the key, create a new authorisation, update the secret, then delete the old authorisation.
 

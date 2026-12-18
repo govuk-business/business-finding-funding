@@ -83,12 +83,15 @@ export function redisStore (url: string, { keyPrefix = 'session:' } = {}): Sessi
       await connected
       await client.del(id)
     },
+    // Fails at once if Redis is not connected, and after 2 seconds if it
+    // does not answer, rather than waiting for it to come back, so the
+    // health check always answers.
     async check () {
-      await connected
-      await client.ping()
+      if (!client.isReady) throw new Error('Not connected to Redis')
+      await client.withAbortSignal(AbortSignal.timeout(2000)).ping()
     },
+    // Does not wait for a connection that may never be made.
     async close () {
-      await connected
       if (client.isOpen) client.destroy()
     }
   }
