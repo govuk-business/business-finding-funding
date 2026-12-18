@@ -8,6 +8,8 @@
     "build": "tsc -p tsconfig.build.json",
     "start": "node dist/server.js",
     "dev": "tsx watch src/server.ts",
+    "lint": "eslint . --cache --max-warnings 0",
+    "lint-fix": "eslint . --cache --max-warnings 0 --fix",
     "typecheck": "tsc",
     "test": "node --import tsx --test \"test/**/*.test.ts\"",
     "describe:test-set": "tsx test-set/run.ts"
@@ -31,6 +33,7 @@
     "nunjucks": "3.2.4"
   },
   "devDependencies": {
+    "@ministryofjustice/eslint-config-hmpps": "1.0.4",
     "@types/express": "5.0.6",
     "@types/node": "26.6.12",
     "@types/nunjucks": "3.2.7",
