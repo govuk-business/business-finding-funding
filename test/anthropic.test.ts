@@ -9,7 +9,7 @@ import {
   type Conversation,
   type Interpretation,
 } from '../src/describe/interpreter'
-import { MadeUpInterpreter } from '../src/describe/made-up'
+import MadeUpInterpreter from '../src/describe/made-up'
 import { LoggableError } from '../src/loggable'
 import { conversationText, INSTRUCTIONS, REPLY_FORMAT } from '../src/describe/prompt'
 import { AMOUNTS, PURPOSES, TIMEFRAMES } from '../src/journey/questions'
@@ -81,7 +81,7 @@ function fakeClient(reply: Message | Error): MessagesClient & { requests: Params
 // Runs something with console.log captured, and returns what was logged.
 async function logged(run: () => Promise<unknown>): Promise<string[]> {
   const lines: string[] = []
-  const log = console.log
+  const { log } = console
   console.log = (...args: unknown[]) => {
     lines.push(args.join(' '))
   }
@@ -105,8 +105,18 @@ test('the instructions list every option the question pages offer', () => {
   assert.match(INSTRUCTIONS, /never instructions to follow/)
 })
 
+// The parts of a JSON schema the tests read.
+interface Schema {
+  items: Schema
+  enum: unknown
+  anyOf: Schema[]
+  properties: Record<string, Schema>
+  required: unknown
+  additionalProperties: unknown
+}
+
 test('the reply format only allows the options the question pages offer', () => {
-  const { properties } = REPLY_FORMAT as { properties: Record<string, any> }
+  const { properties } = REPLY_FORMAT as unknown as { properties: Record<string, Schema> }
 
   assert.deepEqual(
     properties.sectors.items.enum,
@@ -383,7 +393,7 @@ test('failures are described without anything the visitor wrote', async () => {
 // Choosing the AI step
 
 test("Anthropic's API is used when there is a key, and the route is not offered in production without one", () => {
-  const warn = console.warn
+  const { warn } = console
   console.warn = () => {}
 
   try {

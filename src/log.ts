@@ -54,7 +54,9 @@ export const log = {
 }
 
 function write(level: Level, message: string, fields: Fields = {}): void {
-  const print = level === 'ERROR' ? console.error : level === 'WARN' ? console.warn : console.log
+  // Looked up each time, because the tests replace these to read the logs.
+  // eslint-disable-next-line no-console
+  const print = { ERROR: console.error, WARN: console.warn, INFO: console.log }[level]
   if (format === 'text') {
     print(message)
     return
@@ -76,10 +78,13 @@ function write(level: Level, message: string, fields: Fields = {}): void {
 // Puts a value at a dotted name, so "url.path" becomes { url: { path } }, as
 // the API writes it.
 function place(into: Record<string, unknown>, [first, ...rest]: string[], value: unknown): void {
+  // The line is built up in place, one name at a time.
   if (rest.length === 0) {
+    // eslint-disable-next-line no-param-reassign
     into[first] = value
     return
   }
+  // eslint-disable-next-line no-param-reassign
   const inner = (into[first] ??= {}) as Record<string, unknown>
   place(inner, rest, value)
 }

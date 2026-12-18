@@ -1,3 +1,8 @@
+/* eslint-disable max-classes-per-file */
+// The real service, its made-up version and the one that fails clearly are
+// kept together, so they are changed together (see "Rules to keep to" in
+// docs/overview.md).
+
 // Sends emails using GOV.UK Notify:
 // https://docs.notifications.service.gov.uk/rest-api.html
 import crypto from 'node:crypto'
@@ -92,11 +97,11 @@ export class NotifyApi implements Notify {
 export class FakeNotify implements Notify {
   readonly sent: Email[] = []
 
-  constructor(private readonly log = false) {}
+  constructor(private readonly logLinks = false) {}
 
   async sendEmail(email: Email): Promise<void> {
     this.sent.push(email)
-    if (this.log)
+    if (this.logLinks)
       log.info(`NOTIFY_API_KEY is not set, so no email was sent. The link was: ${email.personalisation.link}`)
   }
 }

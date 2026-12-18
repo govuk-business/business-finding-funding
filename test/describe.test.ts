@@ -10,7 +10,7 @@ import {
   type NextQuestion,
   type Reading,
 } from '../src/describe/interpreter'
-import { MadeUpInterpreter } from '../src/describe/made-up'
+import MadeUpInterpreter from '../src/describe/made-up'
 import { decryptAnswers } from '../src/funding/results-link'
 import type { Answers } from '../src/journey/answers'
 import { canVisit, nextPath, previousPath, tidy } from '../src/journey/steps'
@@ -403,7 +403,7 @@ test('a description that is not about a business is not used', async () => {
 test('the normal pages take over if the AI step fails, and the description is not logged', async () => {
   const b = browser()
   const logged: string[] = []
-  const error = console.error
+  const { error } = console
   console.error = (...args: unknown[]) => {
     logged.push(args.join(' '))
   }
@@ -478,7 +478,7 @@ test('an emailed link does not hold the description', async () => {
 
 test('the normal pages take over if the AI step returns something that cannot be used', async () => {
   const b = browser()
-  const error = console.error
+  const { error } = console
   console.error = () => {}
 
   try {
@@ -510,7 +510,7 @@ test('the postcode page asks if the postcode look-up fails, and the description 
     },
   )
   const logged: string[] = []
-  const error = console.error
+  const { error } = console
   console.error = (...args: unknown[]) => {
     logged.push(args.join(' '))
   }
@@ -540,7 +540,7 @@ test('an error that quotes what the visitor wrote is logged by its kind alone', 
     },
   )
   const logged: string[] = []
-  const error = console.error
+  const { error } = console
   console.error = (...args: unknown[]) => {
     logged.push(args.join(' '))
   }
@@ -855,7 +855,7 @@ test('a reply that is not understood can be given again', async () => {
 test('the normal pages take over if the AI step fails on a reply, and the reply is not logged', async () => {
   const b = browser()
   const logged: string[] = []
-  const error = console.error
+  const { error } = console
 
   interpreter.reads({ sectors: ['technology'] }, SPEND)
   await b.post('/describe', { description: SOFTWARE })

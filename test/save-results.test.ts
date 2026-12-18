@@ -24,6 +24,8 @@ test('a results link brings back the answers until it expires', () => {
 test('a results link does not work if it is changed or was made with another secret', () => {
   const token = encryptAnswers(ANSWERS, SECRET, linkExpiry())
   const changed = Buffer.from(token, 'base64url')
+  // Changes one bit of the last byte.
+  // eslint-disable-next-line no-bitwise
   changed[changed.length - 1] ^= 1
 
   assert.equal(decryptAnswers(changed.toString('base64url'), SECRET), undefined)

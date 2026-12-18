@@ -53,7 +53,7 @@ async function save(req: Request, answers: Answers): Promise<void> {
 
 // Moves on to the next question that has not been answered, which is the
 // check answers page if everything has been.
-function next(req: Request, res: Response): void {
+function moveOn(req: Request, res: Response): void {
   res.redirect(nextPath(req.session.answers))
 }
 
@@ -64,7 +64,7 @@ function withArea(answers: Answers, area: Area | undefined): Answers {
   return { ...answers, area, areaConfirmed: false, premisesInArea: undefined }
 }
 
-export function journeyRoutes({ companiesHouse, postcodes, session, startPage = '/' }: JourneyOptions): Router {
+export default function journeyRoutes({ companiesHouse, postcodes, session, startPage = '/' }: JourneyOptions): Router {
   const router = express.Router()
 
   // Every page sends the visitor to the right question if they have skipped
@@ -77,7 +77,7 @@ export function journeyRoutes({ companiesHouse, postcodes, session, startPage = 
     if (req.baseUrl === '/business-name' && req.session.answers.route === 'describe') return next()
 
     if (canVisit(req.baseUrl, req.session.answers)) return next()
-    res.redirect(nextPath(req.session.answers))
+    return res.redirect(nextPath(req.session.answers))
   })
 
   function back(req: Request): string {
@@ -107,7 +107,7 @@ export function journeyRoutes({ companiesHouse, postcodes, session, startPage = 
     // need giving again, as they do when a different company is chosen.
     const { answers } = req.session
     await save(req, answers.route === 'describe' ? { companySearch: value } : { ...answers, companySearch: value })
-    res.redirect('/select-business')
+    return res.redirect('/select-business')
   })
 
   // Choose your company from the Companies House search results
@@ -144,7 +144,7 @@ export function journeyRoutes({ companiesHouse, postcodes, session, startPage = 
         ? { ...answers, company }
         : { companySearch: answers.companySearch, company },
     )
-    next(req, res)
+    return moveOn(req, res)
   })
 
   // Check these are the right company details
@@ -164,7 +164,7 @@ export function journeyRoutes({ companiesHouse, postcodes, session, startPage = 
 
   router.post('/confirm-business', async (req, res) => {
     await save(req, { ...req.session.answers, companyConfirmed: true })
-    next(req, res)
+    return moveOn(req, res)
   })
 
   // Do you want to use your registered address to find funding?
@@ -193,12 +193,12 @@ export function journeyRoutes({ companiesHouse, postcodes, session, startPage = 
     }
 
     const useRegisteredAddress = choice === 'yes'
-    if (useRegisteredAddress === answers.useRegisteredAddress) return next(req, res)
+    if (useRegisteredAddress === answers.useRegisteredAddress) return moveOn(req, res)
 
     // If the registered postcode cannot be found, ask for one instead.
     const area = useRegisteredAddress ? await postcodes.find(answers.company!.postcode!) : undefined
     await save(req, withArea({ ...answers, useRegisteredAddress: Boolean(area) }, area))
-    next(req, res)
+    return moveOn(req, res)
   })
 
   // Postcode questions, for the funding area and the premises
@@ -242,7 +242,7 @@ export function journeyRoutes({ companiesHouse, postcodes, session, startPage = 
       }
 
       await save(req, page.answer(req.session.answers, area))
-      next(req, res)
+      return moveOn(req, res)
     })
   }
 
@@ -286,7 +286,7 @@ export function journeyRoutes({ companiesHouse, postcodes, session, startPage = 
 
     router.post(page.path, async (req, res) => {
       await save(req, page.answer(req.session.answers))
-      next(req, res)
+      return moveOn(req, res)
     })
   }
 
@@ -335,17 +335,17 @@ export function journeyRoutes({ companiesHouse, postcodes, session, startPage = 
       }
 
       await save(req, { ...req.session.answers, [question.answer]: question.multiple ? values : values[0] })
-      next(req, res)
+      return moveOn(req, res)
     })
   }
 
   // Check your answers
 
   router.get(CHECK_ANSWERS, (req, res) => {
-    const answers = req.session.answers
+    const { answers } = req.session
     // There is no company when the visitor described their business in
     // their own words.
-    const company = answers.company
+    const { company } = answers
     const area = answers.area!
 
     function labels(options: Option[], values: string[] = []): { html: string } {

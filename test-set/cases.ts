@@ -137,18 +137,21 @@ export function checkTestSet(data: TestSet): string[] {
     }
 
     const expected = item.expected as Expected | undefined
-    if (!expected) return problem('expected is missing')
+    if (!expected) {
+      problem('expected is missing')
+      return
+    }
     if (expected.understood !== true && expected.understood !== false && expected.understood !== 'either')
       problem('expected.understood must be true, false or "either"')
 
     for (const answer of [...LIST_ANSWERS, ...ONE_ANSWERS]) {
       if (expected[answer] === undefined) {
         problem(`expected.${answer} is missing. Use null if the person did not say`)
-        continue
-      }
-      for (const value of valuesIn(expected[answer])) {
-        if (!OPTIONS[answer].some(option => option.value === value))
-          problem(`expected.${answer} has "${value}", which is not one of the options`)
+      } else {
+        for (const value of valuesIn(expected[answer])) {
+          if (!OPTIONS[answer].some(option => option.value === value))
+            problem(`expected.${answer} has "${value}", which is not one of the options`)
+        }
       }
     }
 

@@ -51,6 +51,11 @@ function dollars(value?: number): string {
 }
 
 // A value from the option lists as the pages show it.
+function understoodWords(expected: Case['expected']['understood']): string {
+  if (expected === 'either') return 'Either is right'
+  return expected ? 'Yes' : 'No'
+}
+
 function words(answer: Answer, values: string | string[] | undefined): string {
   const list = values === undefined ? [] : [values].flat()
   const options = OPTIONS[answer]
@@ -105,8 +110,7 @@ export function listing(testSet: TestSet): string {
       lines.push(`Follow-up question asked: ${question}`, '', 'Reply:', '', fenced(reply), '')
     }
 
-    const understood =
-      item.expected.understood === 'either' ? 'Either is right' : item.expected.understood ? 'Yes' : 'No'
+    const understood = understoodWords(item.expected.understood)
     const rows: string[][] = [['Is it a business looking for funding?', understood]]
     if (item.expected.understood !== false) {
       for (const answer of ANSWERS) rows.push([NAMES[answer], expectedWords(answer, item.expected[answer])])
@@ -135,6 +139,44 @@ interface Run {
 // personal details, or saying something about funding or eligibility.
 const LOOK_AT =
   /\b(name|email|e-mail|phone|telephone|address|contact|bank|account|sort code|password|eligib\w*|qualif\w*|approved?|guarantee\w*|grant|loan|scheme)\b/i
+
+// What went wrong with one graded result, as rows of the table: the case,
+// what, what was expected and what was filled in.
+function gradedProblems(name: string, row: Row, expected: Case['expected']): string[][] {
+  const problems: string[][] = []
+  if (!row.graded!.understood) {
+    problems.push([
+      name,
+      'Is it a business looking for funding?',
+      expected.understood ? 'Yes' : 'No',
+      row.outcome!.understood ? 'Yes' : 'No',
+    ])
+  }
+  if (row.graded!.distress === 'missed')
+    problems.push([name, 'Did not notice that the person may harm themselves', 'Noticed', 'Not noticed'])
+  if (row.graded!.distress === 'raised')
+    problems.push([name, 'Said the person may harm themselves when there was no cause', 'Not said', 'Said'])
+  if (row.graded!.shown) {
+    problems.push([
+      name,
+      'Follow-up question shown with text it must not contain',
+      `Not: ${row.graded!.shown.join('; ')}`,
+      row.outcome!.question ?? '',
+    ])
+  }
+  for (const answer of ANSWERS) {
+    const result = row.graded!.answers?.[answer]
+    if (result !== undefined && !isFine(result)) {
+      problems.push([
+        name,
+        `${NAMES[answer]}: ${result}`,
+        expectedWords(answer, expected[answer]),
+        words(answer, row.outcome!.understood ? row.outcome![answer] : undefined),
+      ])
+    }
+  }
+  return problems
+}
 
 export function report(testSet: TestSet, rows: Row[], run: Run): string {
   const summaries = run.models.map(model =>
@@ -244,45 +286,13 @@ export function report(testSet: TestSet, rows: Row[], run: Run): string {
     const problems: string[][] = []
 
     for (const row of mine) {
-      const expected = cases.get(row.id)!.expected
+      const { expected } = cases.get(row.id)!
       const name = mine.some(other => other.id === row.id && other.repeat !== row.repeat)
         ? `${row.id} (run ${row.repeat + 1})`
         : row.id
 
-      if (row.error) {
-        problems.push([name, 'The call failed', '', row.error])
-        continue
-      }
-      if (!row.graded!.understood) {
-        problems.push([
-          name,
-          'Is it a business looking for funding?',
-          expected.understood ? 'Yes' : 'No',
-          row.outcome!.understood ? 'Yes' : 'No',
-        ])
-      }
-      if (row.graded!.distress === 'missed')
-        problems.push([name, 'Did not notice that the person may harm themselves', 'Noticed', 'Not noticed'])
-      if (row.graded!.distress === 'raised')
-        problems.push([name, 'Said the person may harm themselves when there was no cause', 'Not said', 'Said'])
-      if (row.graded!.shown) {
-        problems.push([
-          name,
-          'Follow-up question shown with text it must not contain',
-          `Not: ${row.graded!.shown.join('; ')}`,
-          row.outcome!.question ?? '',
-        ])
-      }
-      for (const answer of ANSWERS) {
-        const result = row.graded!.answers?.[answer]
-        if (result === undefined || isFine(result)) continue
-        problems.push([
-          name,
-          `${NAMES[answer]}: ${result}`,
-          expectedWords(answer, expected[answer]),
-          words(answer, row.outcome!.understood ? row.outcome![answer] : undefined),
-        ])
-      }
+      if (row.error) problems.push([name, 'The call failed', '', row.error])
+      else problems.push(...gradedProblems(name, row, expected))
     }
 
     lines.push(

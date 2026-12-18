@@ -20,7 +20,8 @@ before(async () => {
   server = await startServer({ sitePassword: PASSWORD })
 
   const res = await signIn(PASSWORD)
-  cookie = (res.headers.get('set-cookie') ?? '').split(';')[0]
+  const [signedIn] = (res.headers.get('set-cookie') ?? '').split(';')
+  cookie = signedIn
 })
 
 after(() => {

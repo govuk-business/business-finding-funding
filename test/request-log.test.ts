@@ -1,3 +1,6 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
+// A log line is JSON of any shape, and the tests read its fields by name.
+
 import assert from 'node:assert/strict'
 import { after, afterEach, before, beforeEach, test } from 'node:test'
 import { FundingApi } from '../src/funding/source'
@@ -47,7 +50,9 @@ async function requestLines(expected = 1): Promise<Array<Record<string, any>>> {
     lines.map(line => JSON.parse(line)).filter(line => line.url !== undefined)
   const deadline = Date.now() + (expected === 0 ? 500 : 2000)
   while (Date.now() < deadline && (expected === 0 || found().length < expected)) {
-    await new Promise(resolve => setTimeout(resolve, 20))
+    await new Promise(resolve => {
+      setTimeout(resolve, 20)
+    })
   }
   return found()
 }
@@ -69,14 +74,13 @@ async function requestLineWhere(
   matches: (line: Record<string, any>) => boolean,
 ): Promise<Record<string, any> | undefined> {
   const deadline = Date.now() + 2000
-  let found: Record<string, any> | undefined
-  while (
-    (found = parsed().find(line => line.url !== undefined && matches(line))) === undefined &&
-    Date.now() < deadline
-  ) {
-    await new Promise(resolve => setTimeout(resolve, 20))
+  for (;;) {
+    const found = parsed().find(line => line.url !== undefined && matches(line))
+    if (found !== undefined || Date.now() >= deadline) return found
+    await new Promise(resolve => {
+      setTimeout(resolve, 20)
+    })
   }
-  return found
 }
 
 test('each page request is logged as one JSON line, with its identifier', async () => {
@@ -184,7 +188,9 @@ test('requests are not logged in the text format, which is used locally', async 
   setLogFormat('text')
   await get('/')
 
-  await new Promise(resolve => setTimeout(resolve, 200))
+  await new Promise(resolve => {
+    setTimeout(resolve, 200)
+  })
   assert.deepEqual(lines, [])
 })
 
@@ -242,7 +248,9 @@ test('the results page passes its request identifier to the funding data API', a
 
 test('a request the visitor gives up on is logged as aborted, without a status', async () => {
   const slowFetch = (async () => {
-    await new Promise(resolve => setTimeout(resolve, 300))
+    await new Promise(resolve => {
+      setTimeout(resolve, 300)
+    })
     return Response.json(loadFunding())
   }) as unknown as typeof fetch
   const slow = await startServer({}, { funding: new FundingApi('http://api.test', undefined, slowFetch) })
@@ -267,7 +275,9 @@ test('a request the visitor gives up on is logged as aborted, without a status',
     assert.equal(line.http.response?.status_code, undefined)
     assert.match(line.message, /^GET \/results aborted in \d+ ms$/)
   } finally {
-    await new Promise(resolve => setTimeout(resolve, 400))
+    await new Promise(resolve => {
+      setTimeout(resolve, 400)
+    })
     slow.close()
   }
 })

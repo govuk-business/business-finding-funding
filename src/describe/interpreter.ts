@@ -76,6 +76,8 @@ export const MAX_QUESTION_LENGTH = 300
 // number such as a phone or account number, or hidden characters. One that
 // has any of these is not used, so text planted in a description cannot
 // reach the page as something to follow or as someone's details.
+// Control characters are what it is looking for.
+// eslint-disable-next-line no-control-regex
 const NOT_IN_A_QUESTION = /https?:|www\.|\/\/|[<>@{}]|[\u0000-\u001F\u007F-\u009F\u202A-\u202E\u2066-\u2069]/i
 
 // A web address written without "http" or "www", such as example.com/claim
@@ -118,17 +120,16 @@ export function checkedAnswers(reading: Reading): Partial<Answers> {
   const answers: Record<string, string | string[]> = {}
   if (!isObject(reading)) return answers
 
-  for (const question of QUESTIONS) {
-    if (!READ_FROM_DESCRIPTION.includes(question.answer)) continue
-
+  for (const question of QUESTIONS.filter(item => READ_FROM_DESCRIPTION.includes(item.answer))) {
     const value: unknown = reading[question.answer]
     const list: unknown[] = Array.isArray(value) ? value : [value]
-    const values = [...new Set(list.filter((item): item is string => typeof item === 'string' && item !== ''))]
+    const allText = list.every(item => typeof item === 'string' && item !== '')
+    // Repeated answers are kept once.
+    const values = [...new Set(list)] as string[]
 
-    if (values.length === 0 || values.length !== new Set(list).size) continue
-    if (validate(question, values, {}) !== undefined) continue
-
-    answers[question.answer] = question.multiple ? values : values[0]
+    // Only answers that are all text, and that the question accepts.
+    const usable = allText && values.length > 0 && validate(question, values, {}) === undefined
+    if (usable) answers[question.answer] = question.multiple ? values : values[0]
   }
   return answers
 }

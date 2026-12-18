@@ -3,11 +3,11 @@ import { after, before, test } from 'node:test'
 import Anthropic from '@anthropic-ai/sdk'
 import { anthropicClient, AnthropicInterpreter, type MessagesClient } from '../src/describe/anthropic'
 import { usableQuestion, type Conversation, type Interpretation, type Interpreter } from '../src/describe/interpreter'
-import { limited } from '../src/describe/limit'
+import limited from '../src/describe/limit'
 import type { Answers } from '../src/journey/answers'
 import { loggable, loggableWithPlace, LoggableError } from '../src/loggable'
 import { FakeNotify } from '../src/notify'
-import { Browser, startServer, submitReply, type TestServer } from './helpers'
+import { Browser, logText, startServer, submitReply, type TestServer } from './helpers'
 
 // What happens when the pages for describing a business are misused: text
 // that is hostile, malformed or far too long, and attempts to run up cost.
@@ -38,17 +38,7 @@ async function logged(run: () => Promise<unknown>): Promise<string[]> {
   const lines: string[] = []
   const original = { log: console.log, warn: console.warn, error: console.error }
   const capture = (...args: unknown[]): void => {
-    lines.push(
-      args
-        .map(arg =>
-          arg instanceof Error
-            ? `${arg.stack} ${JSON.stringify(arg)}`
-            : typeof arg === 'string'
-              ? arg
-              : JSON.stringify(arg),
-        )
-        .join(' '),
-    )
+    lines.push(args.map(logText).join(' '))
   }
 
   Object.assign(console, { log: capture, warn: capture, error: capture })
@@ -274,7 +264,7 @@ test('an address that cannot be decoded is refused, and is not logged', async ()
 })
 
 test('the library that calls the AI model cannot be made to log requests', async () => {
-  const before = process.env.ANTHROPIC_LOG
+  const setting = process.env.ANTHROPIC_LOG
   process.env.ANTHROPIC_LOG = 'debug'
 
   try {
@@ -283,8 +273,8 @@ test('the library that calls the AI model cannot be made to log requests', async
     assert.equal((anthropicClient('a-key') as unknown as Anthropic).logLevel, 'warn')
     assert.equal(new Anthropic({ apiKey: 'a-key' }).logLevel, 'debug')
   } finally {
-    if (before === undefined) delete process.env.ANTHROPIC_LOG
-    else process.env.ANTHROPIC_LOG = before
+    if (setting === undefined) delete process.env.ANTHROPIC_LOG
+    else process.env.ANTHROPIC_LOG = setting
   }
 })
 
@@ -371,6 +361,8 @@ test('markup and template code in a description are shown back as plain text', a
   interpreter.reply = { understood: true, reading: {} }
 
   await b.post('/describe', {
+    // Template syntax is what the test sends, to check none of it is run.
+    // eslint-disable-next-line no-template-curly-in-string
     description: 'A bakery <script>alert(1)</script> {{7*7}} <img src=x onerror=alert(1)> ${7*7}',
   })
   const body = await (await b.get('/describe')).text()
@@ -482,7 +474,7 @@ test('the AI step is not called more than the limit in an hour, for all visitors
   const said: Conversation = { description: DESCRIPTION, exchanges: [], today: '2026-12-03' }
 
   assert.equal(capped.madeUp, false)
-  for (let i = 0; i < 3; i++) await capped.interpret(said)
+  for (let i = 0; i < 3; i += 1) await capped.interpret(said)
   await assert.rejects(capped.interpret(said), {
     message: 'The limit of 3 calls to the AI step in an hour has been reached',
   })
@@ -529,7 +521,7 @@ test('the limit is used with the real AI step, and a session cannot be made to s
 
   // The same reply sent many times is read at most three times, then the
   // normal pages take over.
-  for (let i = 0; i < 10; i++) await submitReply(b, { reply: 'Equipment' })
+  for (let i = 0; i < 10; i += 1) await submitReply(b, { reply: 'Equipment' })
   assert.equal(interpreter.calls.length, calls + 4)
   assert.equal((await b.get('/describe/question')).headers.get('location'), '/postcode')
 })

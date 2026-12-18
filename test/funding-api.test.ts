@@ -23,7 +23,9 @@ async function startFakeApi(funding: FundingData = loadFunding(), token?: string
   })
 
   const server = app.listen(0)
-  await new Promise(resolve => server.once('listening', resolve))
+  await new Promise(resolve => {
+    server.once('listening', resolve)
+  })
   const { port } = server.address() as AddressInfo
   return { baseUrl: `http://127.0.0.1:${port}`, close: () => server.close() }
 }
@@ -58,7 +60,7 @@ test('Find funding keeps the schemes for a few minutes, and uses the last copy i
   let calls = 0
   let failing = false
   const fetchFn = (async (url: string) => {
-    calls++
+    calls += 1
     if (failing) throw new Error('connection refused')
     return fetch(url)
   }) as unknown as typeof fetch

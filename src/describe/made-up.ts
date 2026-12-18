@@ -51,6 +51,13 @@ function matching(text: string, words: Array<[RegExp, string]>): string[] {
   return words.filter(([pattern]) => pattern.test(text)).map(([, value]) => value)
 }
 
+// What a figure is multiplied by for its unit: "k", "thousand" and "grand",
+// or "m" and "million".
+function multiplier(unit: string | undefined): number {
+  if (unit === undefined) return 1
+  return unit.startsWith('m') ? 1_000_000 : 1_000
+}
+
 // Figures such as £40,000, £40k or £1.5 million, as the bands they fall in.
 // In a reply to the question about money, the pound sign can be left out.
 function amounts(text: string, poundSign = '£'): string[] {
@@ -59,8 +66,7 @@ function amounts(text: string, poundSign = '£'): string[] {
   for (const [, figure, unit] of text.matchAll(
     new RegExp(`${poundSign}\\s?(\\d[\\d,]*(?:\\.\\d+)?)\\s?(k|thousand|grand|m|million)?\\b`, 'g'),
   )) {
-    const pounds =
-      Number(figure.replace(/,/g, '')) * (unit === undefined ? 1 : unit.startsWith('m') ? 1_000_000 : 1_000)
+    const pounds = Number(figure.replace(/,/g, '')) * multiplier(unit)
     const band = Object.keys(AMOUNT_BANDS).find(key => pounds >= AMOUNT_BANDS[key][0] && pounds <= AMOUNT_BANDS[key][1])
     if (band) bands.add(band)
   }
@@ -83,7 +89,7 @@ function yesOrNo(reply: string): string | undefined {
   return /^(yes|yeah)\b/.test(reply) ? 'yes' : undefined
 }
 
-export class MadeUpInterpreter implements Interpreter {
+export default class MadeUpInterpreter implements Interpreter {
   readonly madeUp = true
 
   async interpret({ description, exchanges }: Conversation): Promise<Interpretation> {
@@ -106,8 +112,8 @@ export class MadeUpInterpreter implements Interpreter {
     if (/\b(no|not|don't want|do not want) (\w+ ){0,3}investors?\b/.test(text)) reading.equity = 'no'
     else if (/\binvestors?\b/.test(text)) reading.equity = 'yes'
 
-    const postcode = POSTCODE.exec(text)
-    if (postcode) reading.postcode = postcode[0]
+    const [postcode] = POSTCODE.exec(text) ?? []
+    if (postcode) reading.postcode = postcode
 
     // A reply to one of the set questions can be read more simply.
     for (const { question, reply } of exchanges) {

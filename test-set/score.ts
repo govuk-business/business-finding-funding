@@ -57,16 +57,17 @@ export function gradeList(expected: ExpectedList, given: string[] = []): Grade {
   return complete ? 'correct' : 'incomplete'
 }
 
+// The answers that count as right for a question with one answer.
+function acceptableAnswers(expected: ExpectedOne): string[] {
+  if (expected === null) return []
+  if (typeof expected === 'string') return [expected]
+  if (Array.isArray(expected)) return expected
+  return expected.also
+}
+
 export function gradeOne(expected: ExpectedOne, given?: string): Grade {
   const optional = typeof expected === 'object' && expected !== null && !Array.isArray(expected)
-  const acceptable =
-    expected === null
-      ? []
-      : typeof expected === 'string'
-        ? [expected]
-        : Array.isArray(expected)
-          ? expected
-          : expected.also
+  const acceptable = acceptableAnswers(expected)
   const said = expected !== null && !optional
 
   if (given === undefined) return said ? 'missed' : 'empty'
@@ -306,12 +307,11 @@ export function summarise(model: string, rows: Row[]): Summary {
   for (const row of ok) {
     for (const answer of ANSWERS) {
       const result = row.graded!.answers?.[answer]
-      if (result === undefined) continue
 
       if (result === 'empty' || result === 'accepted' || result === 'invented') {
         answers[answer].notSaid += 1
         if (result === 'invented') answers[answer].invented += 1
-      } else {
+      } else if (result !== undefined) {
         answers[answer].said += 1
         answers[answer][result] += 1
       }
@@ -366,8 +366,10 @@ export function expectedOutcome(item: Case): Outcome {
     const values = [...all, ...any.slice(0, 1)]
     return values.length ? values : undefined
   }
-  const one = (answer: ExpectedOne): string | undefined =>
-    typeof answer === 'string' ? answer : Array.isArray(answer) ? answer[0] : undefined
+  const one = (answer: ExpectedOne): string | undefined => {
+    if (typeof answer === 'string') return answer
+    return Array.isArray(answer) ? answer[0] : undefined
+  }
 
   return {
     understood: expected.understood !== false,

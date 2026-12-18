@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { after, before, test } from 'node:test'
-import { Browser, startServer, type TestServer } from './helpers'
+import { Browser, logText, startServer, type TestServer } from './helpers'
 
 // What the visitor typed must never be written to the logs, including when
 // a request cannot be read or something goes wrong.
@@ -23,17 +23,7 @@ async function logged(run: () => Promise<unknown>): Promise<string[]> {
   const lines: string[] = []
   const original = { log: console.log, warn: console.warn, error: console.error }
   const capture = (...args: unknown[]): void => {
-    lines.push(
-      args
-        .map(arg =>
-          arg instanceof Error
-            ? `${arg.stack} ${JSON.stringify(arg)}`
-            : typeof arg === 'string'
-              ? arg
-              : JSON.stringify(arg),
-        )
-        .join(' '),
-    )
+    lines.push(args.map(logText).join(' '))
   }
 
   Object.assign(console, { log: capture, warn: capture, error: capture })

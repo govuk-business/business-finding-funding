@@ -60,7 +60,7 @@ test('the health check fails, and the questions show the error page, if answers 
 })
 
 test('the health check fails at once, rather than waiting, if Redis cannot be reached', async () => {
-  const error = console.error
+  const { error } = console
   console.error = () => {}
   const unreachable = redisStore('redis://127.0.0.1:1')
   const site = await startServer({}, { sessions: unreachable })

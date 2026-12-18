@@ -1,3 +1,8 @@
+/* eslint-disable max-classes-per-file */
+// The real service, its made-up version and the one that fails clearly are
+// kept together, so they are changed together (see "Rules to keep to" in
+// docs/overview.md).
+
 // Finds the local authority for a postcode using postcodes.io, which
 // publishes Office for National Statistics postcode data: https://postcodes.io/
 

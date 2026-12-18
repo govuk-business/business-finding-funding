@@ -7,7 +7,7 @@ import {
   type Interpretation,
   type Interpreter,
 } from '../src/describe/interpreter'
-import { MadeUpInterpreter } from '../src/describe/made-up'
+import MadeUpInterpreter from '../src/describe/made-up'
 import { INSTRUCTIONS, REPLY_FORMAT } from '../src/describe/prompt'
 import { decryptAnswers } from '../src/funding/results-link'
 import { FakeNotify } from '../src/notify'

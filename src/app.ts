@@ -6,21 +6,21 @@ import { CompaniesHouseApi, FakeCompaniesHouse, missingCompaniesHouse, type Comp
 import type { Config } from './config'
 import { AnthropicInterpreter } from './describe/anthropic'
 import type { Interpreter } from './describe/interpreter'
-import { limited } from './describe/limit'
-import { MadeUpInterpreter } from './describe/made-up'
+import limited from './describe/limit'
+import MadeUpInterpreter from './describe/made-up'
 import { describeRoutes } from './describe/routes'
-import { fundingRoutes } from './funding/routes'
+import fundingRoutes from './funding/routes'
 import { fileFunding, FundingApi, type FundingSource } from './funding/source'
-import { healthChecks } from './health'
-import { journeyRoutes } from './journey/routes'
+import healthChecks from './health'
+import journeyRoutes from './journey/routes'
 import { log, requestLog } from './log'
 import { loggableWithPlace } from './loggable'
 import { FakeNotify, missingNotify, NotifyApi, type Notify } from './notify'
-import { passwordProtection } from './password'
+import passwordProtection from './password'
 import { PostcodesIo, type PostcodeLookup } from './postcodes'
 import { MemoryStore, redisStore, session, type SessionStore } from './session'
 import { asksHowToStart, startPage, startRoutes } from './start'
-import { webSecurity } from './web-security'
+import webSecurity from './web-security'
 
 const govukFrontendDist = path.join(path.dirname(require.resolve('govuk-frontend/package.json')), 'dist')
 
@@ -151,7 +151,7 @@ export function createApp(config: Config, services: Services = createServices(co
     app.set('trust proxy', 1)
     app.use((req, res, next) => {
       if (req.secure) return next()
-      res.redirect(301, `https://${req.headers.host}${req.originalUrl}`)
+      return res.redirect(301, `https://${req.headers.host}${req.originalUrl}`)
     })
   }
 

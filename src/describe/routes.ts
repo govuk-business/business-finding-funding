@@ -33,6 +33,7 @@ export const MAX_REPLY_LENGTH = 500
 // Characters that are not part of anything a person types: control
 // characters other than line breaks and tabs, and the hidden characters that
 // change the direction text is shown in.
+// eslint-disable-next-line no-control-regex
 const NOT_TYPED = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F-\u009F\u202A-\u202E\u2066-\u2069]/g
 
 // What the visitor typed in a field, tidied before it is checked, kept or
@@ -209,7 +210,7 @@ export function describeRoutes({
     const area = await findArea(interpretation.reading.postcode)
     if (area) Object.assign(answers, { area, areaConfirmed: false })
 
-    await carryOn(req, res, answers, interpretation)
+    return carryOn(req, res, answers, interpretation)
   })
 
   // Where to get help. The page is written by the service, not the AI step.
@@ -229,7 +230,7 @@ export function describeRoutes({
     const question = waiting(answers)
 
     if (!question) return res.redirect(answers.route === 'describe' ? nextPath(answers) : DESCRIBE)
-    res.render('describe/question', questionPage(answers))
+    return res.render('describe/question', questionPage(answers))
   })
 
   router.post(QUESTION, async (req, res) => {
@@ -293,7 +294,7 @@ export function describeRoutes({
     const area = read.area ? undefined : await findArea(interpretation.reading.postcode)
     if (area) Object.assign(read, { area, areaConfirmed: false })
 
-    await carryOn(req, res, read, interpretation)
+    return carryOn(req, res, read, interpretation)
   })
 
   return router

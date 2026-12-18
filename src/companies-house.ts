@@ -1,3 +1,8 @@
+/* eslint-disable max-classes-per-file */
+// The real service, its made-up version and the one that fails clearly are
+// kept together, so they are changed together (see "Rules to keep to" in
+// docs/overview.md).
+
 // Looks up companies using the Companies House public data API:
 // https://developer.company-information.service.gov.uk/
 
@@ -110,7 +115,7 @@ export class CompaniesHouseApi implements CompaniesHouse {
 
     if (res.status === 404) return undefined
     if (!res.ok) throw new LoggableError(`Companies House returned ${res.status} for ${path.split('?')[0]}`)
-    return await res.json()
+    return res.json()
   }
 }
 

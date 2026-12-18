@@ -32,6 +32,11 @@ function pounds(value: number): string {
   return `£${value.toLocaleString('en-GB')}`
 }
 
+function matchFunding(required: boolean | undefined): string | undefined {
+  if (required === undefined) return undefined
+  return required ? 'You need to pay part of the costs' : 'Not needed'
+}
+
 export function formatAmount(amount: Scheme['amount']): string | undefined {
   const { min, max } = amount ?? {}
 
@@ -61,14 +66,7 @@ export function schemeRows(scheme: Scheme): Row[] {
   if (scheme.type === 'grant') {
     rows.push(
       ['How much it pays', scheme.contribution],
-      [
-        'Match funding',
-        scheme.matchFundingRequired === undefined
-          ? undefined
-          : scheme.matchFundingRequired
-            ? 'You need to pay part of the costs'
-            : 'Not needed',
-      ],
+      ['Match funding', matchFunding(scheme.matchFundingRequired)],
       ['Apply by', scheme.closesOn && formatDate(scheme.closesOn)],
       ['Typical decision time', scheme.decisionTime],
     )

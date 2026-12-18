@@ -146,7 +146,7 @@ export function canVisit(path: string, answers: Answers): boolean {
 export function previousPath(path: string, answers: Answers): string {
   const index = path === CHECK_ANSWERS ? STEPS.length : STEPS.findIndex(step => step.path === path)
 
-  for (let i = index - 1; i >= 0; i--) {
+  for (let i = index - 1; i >= 0; i -= 1) {
     if (applies(STEPS[i], answers)) return STEPS[i].path
   }
   return answers.route === 'describe' ? DESCRIBE : '/'

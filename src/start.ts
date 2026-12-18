@@ -91,7 +91,7 @@ export function startRoutes({ session, describe, choice }: StartOptions): Router
     // Counted in the logs, for research into which route people choose.
     // Nothing the visitor typed is written.
     log.info(`How to start: ${route}`)
-    res.redirect(firstPage[route])
+    return res.redirect(firstPage[route])
   })
 
   return router

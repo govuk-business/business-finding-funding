@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import type { Call } from '../src/describe/anthropic'
 import type { Interpretation, Interpreter } from '../src/describe/interpreter'
-import { MadeUpInterpreter } from '../src/describe/made-up'
+import MadeUpInterpreter from '../src/describe/made-up'
 import { checkTestSet, fileFor, loadTestSet, type Case, type Expected, type TestSet } from '../test-set/cases'
 import { listing, report } from '../test-set/report'
 import { outcomeOf, runCases } from '../test-set/run'
@@ -381,7 +381,7 @@ test('the answers every case expects score full marks, and no answers do not', (
   )
 
   // Taking everything as a business is wrong for text that is not one.
-  for (const item of testSet.cases.filter(item => item.expected.understood === false)) {
+  for (const item of testSet.cases.filter(each => each.expected.understood === false)) {
     assert.equal(grade(item.expected, EMPTY).understood, false, item.id)
     assert.ok(isRight(grade(item.expected, { ...EMPTY, understood: false })), item.id)
   }
@@ -785,7 +785,7 @@ test('the report shows the summary, what went wrong and the questions to read', 
   })
 
   assert.match(text, /Run on 2026-12-03 with 1 descriptions from descriptions.json, 1 time each\./)
-  assert.match(text, /\|  \| claude-opus-5-5 \| claude-haiku-5-5 \|/)
+  assert.match(text, /\| {2}\| claude-opus-5-5 \| claude-haiku-5-5 \|/)
   assert.match(text, /\| Calls that failed \| 0 of 1 \(0%\) \| 1 of 1 \(100%\) \|/)
   assert.match(text, /\| Answers the person gave, filled in correctly \| 3 of 5 \(60%\) \| none to check \|/)
   assert.match(text, /\| Answers the person did not give, filled in anyway \| 1 of 2 \(50%\) \| none to check \|/)
@@ -803,7 +803,7 @@ test('the report shows the summary, what went wrong and the questions to read', 
   assert.match(text, /\| bakery \| Open to investors: invented \| Not said \| No \|/)
   assert.match(
     text,
-    /\| bakery \| The call failed \|  \| Anthropic's API returned 429 rate_limit_error \(request req_1\) \|/,
+    /\| bakery \| The call failed \| {2}\| Anthropic's API returned 429 rate_limit_error \(request req_1\) \|/,
   )
 
   // A bar in a question does not break the table, and the question is marked.

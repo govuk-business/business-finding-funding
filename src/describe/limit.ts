@@ -9,7 +9,11 @@ const HOUR_MS = 60 * 60 * 1000
 //
 // The count is kept in this process. With more than one running, each has
 // its own count, so the provider's spending limit is still needed.
-export function limited(interpreter: Interpreter, maxPerHour: number, now: () => number = Date.now): Interpreter {
+export default function limited(
+  interpreter: Interpreter,
+  maxPerHour: number,
+  now: () => number = Date.now,
+): Interpreter {
   let calls: number[] = []
 
   return {

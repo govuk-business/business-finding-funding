@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
 import { after, before, test } from 'node:test'
-import { MadeUpInterpreter } from '../src/describe/made-up'
+import MadeUpInterpreter from '../src/describe/made-up'
 import { answerEverything, Browser, startServer, type TestServer } from './helpers'
 
 let server: TestServer
@@ -53,7 +53,8 @@ async function assertOnlyAllowedScripts(res: Response, page: string): Promise<vo
 function templates(dir = path.join(__dirname, '..', 'views')): string[] {
   return fs.readdirSync(dir, { withFileTypes: true }).flatMap(entry => {
     const file = path.join(dir, entry.name)
-    return entry.isDirectory() ? templates(file) : file.endsWith('.njk') ? [file] : []
+    if (entry.isDirectory()) return templates(file)
+    return file.endsWith('.njk') ? [file] : []
   })
 }
 

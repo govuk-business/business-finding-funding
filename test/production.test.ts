@@ -67,7 +67,7 @@ test('journey pages show the error page if REDIS_URL is not set', async () => {
   const unconfigured = await startServer({ production: true, sitePassword: 'secret' }, { sessions: undefined })
   const headers = { 'X-Forwarded-Proto': 'https' }
   const logged: string[] = []
-  const error = console.error
+  const { error } = console
   console.error = (err: unknown) => {
     logged.push(String(err))
   }

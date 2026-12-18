@@ -33,7 +33,7 @@ function safeReturnUrl(value: unknown): string {
 // Asks for a single shared password before showing any page. Once entered,
 // a cookie signed with a key derived from the password keeps the visitor
 // signed in, so changing the password signs everyone out.
-export function passwordProtection({ password, production }: PasswordOptions): Router {
+export default function passwordProtection({ password, production }: PasswordOptions): Router {
   const router = express.Router()
 
   if (!password) {
@@ -53,7 +53,7 @@ export function passwordProtection({ password, production }: PasswordOptions): R
   router.use(async (req, res, next) => {
     if (OPEN_PATHS.includes(req.path) || req.path.startsWith('/assets/')) return next()
     if (safeEqual(readCookie(req, COOKIE_NAME), await expected)) return next()
-    res.redirect(`/password?returnUrl=${encodeURIComponent(req.originalUrl)}`)
+    return res.redirect(`/password?returnUrl=${encodeURIComponent(req.originalUrl)}`)
   })
 
   router.get('/password', (req, res) => {
@@ -75,7 +75,7 @@ export function passwordProtection({ password, production }: PasswordOptions): R
       sameSite: 'lax',
       secure: production,
     })
-    res.redirect(returnUrl)
+    return res.redirect(returnUrl)
   })
 
   return router

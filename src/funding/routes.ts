@@ -32,8 +32,8 @@ function isEmailAddress(value: string): boolean {
   return value.length <= 320 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)
 }
 
-function serviceUrl(req: Request, { serviceUrl, production }: ResultsEmail): string {
-  if (serviceUrl) return serviceUrl
+function serviceUrl(req: Request, { serviceUrl: configured, production }: ResultsEmail): string {
+  if (configured) return configured
   if (production) throw new LoggableError('SERVICE_URL is not set')
   return `${req.protocol}://${req.get('host')}`
 }
@@ -43,12 +43,12 @@ function shortlistOf(req: Request): string[] {
 }
 
 // The funding results and the shortlist. Both need every question answered.
-export function fundingRoutes({ funding, session, resultsEmail }: FundingOptions): Router {
+export default function fundingRoutes({ funding, session, resultsEmail }: FundingOptions): Router {
   const router = express.Router()
 
   router.use(PAGES, session, express.urlencoded({ extended: false }), (req, res, next) => {
     if (canVisit(CHECK_ANSWERS, req.session.answers)) return next()
-    res.redirect(nextPath(req.session.answers))
+    return res.redirect(nextPath(req.session.answers))
   })
 
   router.get('/results', async (req, res) => {
@@ -143,14 +143,14 @@ export function fundingRoutes({ funding, session, resultsEmail }: FundingOptions
         },
       })
 
-      res.render('funding/save-results-sent', { emailAddress, expiryDate })
+      return res.render('funding/save-results-sent', { emailAddress, expiryDate })
     } catch (err) {
       if (err instanceof NotifyError && err.trialMode) {
         log.warn('GOV.UK Notify did not send the email, because the service is in trial mode')
         return page('This is a trial, so we can only send emails to people in the GOV.UK Notify team', 503)
       }
       log.error(err instanceof NotifyError ? err.loggable : loggableWithPlace(err))
-      page('Sorry, we could not send the email. Try again later.', 503)
+      return page('Sorry, we could not send the email. Try again later.', 503)
     }
   })
 
@@ -160,7 +160,7 @@ export function fundingRoutes({ funding, session, resultsEmail }: FundingOptions
 
     if (!answers) return res.status(404).render('funding/results-link-expired', { linkDays: LINK_DAYS })
     await req.session.save(answers)
-    res.redirect('/results')
+    return res.redirect('/results')
   })
 
   return router

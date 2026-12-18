@@ -23,14 +23,6 @@ export interface Session {
   clear: () => Promise<void>
 }
 
-declare global {
-  namespace Express {
-    interface Request {
-      session: Session
-    }
-  }
-}
-
 export interface SessionStore {
   // Returns the answers and keeps them for another SESSION_HOURS, or
   // undefined if there are none.
@@ -108,13 +100,13 @@ export class MemoryStore implements SessionStore {
   constructor(private readonly now: () => number = Date.now) {}
 
   async get(id: string): Promise<Answers | undefined> {
-    const session = this.sessions.get(id)
-    if (!session || session.expires <= this.now()) {
+    const kept = this.sessions.get(id)
+    if (!kept || kept.expires <= this.now()) {
       this.sessions.delete(id)
       return undefined
     }
-    session.expires = this.now() + SESSION_SECONDS * 1000
-    return JSON.parse(session.answers) as Answers
+    kept.expires = this.now() + SESSION_SECONDS * 1000
+    return JSON.parse(kept.answers) as Answers
   }
 
   async set(id: string, answers: Answers): Promise<void> {
@@ -125,7 +117,9 @@ export class MemoryStore implements SessionStore {
     this.sessions.delete(id)
   }
 
-  async check(): Promise<void> {}
+  async check(): Promise<void> {
+    // Memory is always there.
+  }
 }
 
 function sign(value: string, secret: string): string {

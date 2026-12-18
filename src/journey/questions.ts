@@ -83,12 +83,11 @@ export const QUESTIONS: ChoiceQuestion[] = [
     hintHtml: answers => {
       const suggested = suggestedSectors(answers)
       const names = suggested.map(value => `<strong>${escapeHtml(label(SECTORS, value))}</strong>`)
-      return (
-        'Select up to 3.' +
-        (names.length && !answers.sectors
+      return `Select up to 3.${
+        names.length && !answers.sectors
           ? ` We have selected ${names.join(' and ')} based on your Companies House record. Change this if it is not right.`
-          : '')
-      )
+          : ''
+      }`
     },
     options: SECTORS,
     max: 3,

@@ -41,7 +41,9 @@ export async function startServer(config: Partial<Config> = {}, services: Partia
     },
   )
   const server = app.listen(0)
-  await new Promise(resolve => server.once('listening', resolve))
+  await new Promise(resolve => {
+    server.once('listening', resolve)
+  })
   const { port } = server.address() as AddressInfo
 
   return {
@@ -97,7 +99,7 @@ export class Browser {
 export async function submitReply(b: Browser, form: Record<string, string>): Promise<Response> {
   const page = await (await b.get('/describe/question')).text()
   const asked = / name="asked" value="([^"]*)"/.exec(page)?.[1]
-  return await b.post('/describe/question', { ...(asked !== undefined && { asked }), ...form })
+  return b.post('/describe/question', { ...(asked !== undefined && { asked }), ...form })
 }
 
 // Answers every question for EXAMPLE BAKERY LIMITED in Manchester.
@@ -118,4 +120,12 @@ export async function answerEverything(b: Browser, matchFunding = 'yes'): Promis
     const res = await b.post(path, new URLSearchParams(form))
     assert.equal(res.status, 302, path)
   }
+}
+
+// What a test reads from one value written to the logs: an error with its
+// stack and fields, text as it is, and anything else as JSON.
+export function logText(arg: unknown): string {
+  if (arg instanceof Error) return `${arg.stack} ${JSON.stringify(arg)}`
+  if (typeof arg === 'string') return arg
+  return JSON.stringify(arg)
 }

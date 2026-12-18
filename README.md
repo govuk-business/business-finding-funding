@@ -580,8 +580,11 @@ If a new package wants to run an install script, `npm install` stops. Add it to 
 
 ## Checks
 
+The code follows the HMPPS rules and layout, the same as the Funding admin: ESLint with `@ministryofjustice/eslint-config-hmpps`, which includes Prettier. `eslint.config.mjs` has three differences, each with its reason: the tests may replace `console` to read the logs and make requests one after another in a loop; the test set's command-line tool may write to the terminal and call the AI step one at a time in a loop; and the test set may use development packages. Where code breaks a rule on purpose, a comment beside it says why.
+
 | Command             | What it does                                         |
 | ------------------- | ---------------------------------------------------- |
+| `npm run lint`      | Checks the code against the HMPPS rules, as in the Funding admin, including its layout. `npm run lint-fix` corrects what it can |
 | `npm run typecheck` | Checks the TypeScript types in `src/` and `test/`     |
 | `npm run build`     | Compiles `src/` into JavaScript in `dist/`           |
 | `npm test`          | Runs the tests                                       |
@@ -593,7 +596,7 @@ docker compose up -d --wait
 TEST_REDIS_URL=redis://localhost:6379 npm test
 ```
 
-GitHub Actions runs all three on every pull request and on each change to `main`, with its own Redis, so the Redis tests always run there (see `.github/workflows/pipeline.yml`). The check is called `test`.
+GitHub Actions runs all four on every pull request and on each change to `main`, with its own Redis, so the Redis tests always run there (see `.github/workflows/pipeline.yml`). The check is called `test`.
 
 ## Deploy to Heroku
 

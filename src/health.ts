@@ -42,7 +42,7 @@ function sitePasswordHealth(config: Config): HealthComponent {
 // - /info says what was deployed
 //
 // None of them needs the password, and none shows anything secret.
-export function healthChecks(config: Config, sessions?: SessionStore): Router {
+export default function healthChecks(config: Config, sessions?: SessionStore): Router {
   const router = express.Router()
 
   const middleware = monitoringMiddleware({

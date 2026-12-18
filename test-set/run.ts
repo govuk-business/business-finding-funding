@@ -3,7 +3,7 @@ import path from 'node:path'
 import { parseArgs } from 'node:util'
 import { anthropicClient, AnthropicInterpreter, DEFAULT_MODEL, type Call } from '../src/describe/anthropic'
 import { checkedAnswers, checkedInterpretation, usableQuestion, type Interpreter } from '../src/describe/interpreter'
-import { MadeUpInterpreter } from '../src/describe/made-up'
+import MadeUpInterpreter from '../src/describe/made-up'
 import type { Answers } from '../src/journey/answers'
 import { tidy } from '../src/journey/steps'
 import { DESCRIPTIONS_FILE, fileFor, loadTestSet, type Case, type TestSet } from './cases'
@@ -67,7 +67,7 @@ export async function outcomeOf(interpreter: Interpreter, item: Case, today: str
       { about: ['sectors', 'purposes', 'amounts', 'timeframe', 'matchFunding', 'equity'], question: 'Any' },
       answers,
     ) !== undefined
-  const postcode = interpretation.reading.postcode
+  const { postcode } = interpretation.reading
 
   return {
     understood: interpretation.understood,
@@ -99,7 +99,8 @@ export async function runCases(
 
   async function worker(): Promise<void> {
     while (next < jobs.length) {
-      const index = next++
+      const index = next
+      next += 1
       const { item, repeat } = jobs[index]
       const row: Row = { model, id: item.id, kind: item.tags[0], repeat }
 
@@ -141,11 +142,17 @@ async function main(): Promise<void> {
     },
   })
 
-  if (values.help) return console.log(HELP)
+  if (values.help) {
+    console.log(HELP)
+    return
+  }
 
   const file = values.set ? fileFor(values.set) : DESCRIPTIONS_FILE
   const testSet = loadTestSet(file)
-  if (values.list) return console.log(listing(testSet))
+  if (values.list) {
+    console.log(listing(testSet))
+    return
+  }
 
   if (values.rescore) {
     const saved = fs
@@ -165,9 +172,10 @@ async function main(): Promise<void> {
 
     fs.writeFileSync(path.join(values.rescore, 'report-rescored.md'), text)
     console.log(`\n${text.split('\n## Each kind of answer')[0].trim()}\n`)
-    return console.log(
+    console.log(
       `Graded ${rows.length} saved results again. The report is in ${path.join(values.rescore, 'report-rescored.md')}`,
     )
+    return
   }
 
   const only = values.only?.split(',').map(id => id.trim())
@@ -206,7 +214,8 @@ async function main(): Promise<void> {
 
     rows.push(
       ...(await runCases(model, make, testSet, cases, repeats, concurrency, () => {
-        process.stdout.write(`\r${model}: ${++done} of ${cases.length * repeats}`)
+        done += 1
+        process.stdout.write(`\r${model}: ${done} of ${cases.length * repeats}`)
       })),
     )
     process.stdout.write('\n')
@@ -220,7 +229,7 @@ async function main(): Promise<void> {
   const text = report(testSet, rows, { models, repeats, when: started, source: path.basename(file) })
 
   fs.mkdirSync(folder, { recursive: true })
-  fs.writeFileSync(path.join(folder, 'results.jsonl'), rows.map(row => JSON.stringify(row)).join('\n') + '\n')
+  fs.writeFileSync(path.join(folder, 'results.jsonl'), `${rows.map(row => JSON.stringify(row)).join('\n')}\n`)
   fs.writeFileSync(path.join(folder, 'report.md'), text)
 
   console.log(`\n${text.split('\n## Each kind of answer')[0].trim()}\n`)
