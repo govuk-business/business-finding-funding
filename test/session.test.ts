@@ -51,6 +51,25 @@ test('the health check fails, and the questions show the error page, if answers 
   }
 })
 
+test('the health check fails at once, rather than waiting, if Redis cannot be reached', async () => {
+  const error = console.error
+  console.error = () => {}
+  const unreachable = redisStore('redis://127.0.0.1:1')
+  const site = await startServer({}, { sessions: unreachable })
+
+  try {
+    const started = Date.now()
+    const health = await fetch(`${site.baseUrl}/health`)
+    assert.equal(health.status, 500)
+    assert.equal((await health.json() as { status: string }).status, 'DOWN')
+    assert.ok(Date.now() - started < 1000)
+  } finally {
+    site.close()
+    await unreachable.close()
+    console.error = error
+  }
+})
+
 // These tests use a real Redis when TEST_REDIS_URL is set, as it is in
 // GitHub Actions. Locally, start Redis with `docker compose up -d --wait`
 // and set TEST_REDIS_URL=redis://localhost:6379.

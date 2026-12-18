@@ -35,7 +35,7 @@ The website holds no data of its own. Answers are kept in Redis for a day, and t
 | Tests | Node.js's own test runner |
 | Hosting | Heroku, then the GOV.UK Business platform on AWS |
 
-There are five libraries the website runs on: Express, Nunjucks, GOV.UK Frontend, a Redis client and the client for the AI model. Everything else is written here or comes with Node.js.
+There are six libraries the website runs on: Express, Nunjucks, GOV.UK Frontend, a Redis client, the client for the AI model, and the HMPPS monitoring package for the health checks. Everything else is written here or comes with Node.js.
 
 ## How it starts
 

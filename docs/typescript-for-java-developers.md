@@ -30,7 +30,7 @@ The pieces are smaller than their Spring equivalents, and less is done for you. 
 | In Java and Spring | Here | Where to look |
 | ------------------ | ---- | ------------- |
 | Spring Boot and Spring MVC | Express | `src/app.ts` |
-| `main` and `SpringApplication.run` | `src/server.ts` | Eight lines |
+| `main` and `SpringApplication.run` | `src/server.ts` | Under 20 lines |
 | A `@RestController` method | A route handler: `router.get('/path', (req, res) => { ... })` | `src/journey/routes.ts` |
 | A servlet filter | Middleware: `app.use((req, res, next) => { ... })` | `src/app.ts`, `src/password.ts` |
 | `@ControllerAdvice` | The error handler, which is the last `app.use` and takes four arguments | The end of `src/app.ts` |

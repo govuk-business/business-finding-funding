@@ -1,10 +1,8 @@
 import express, { type Router } from 'express'
-import { monitoringMiddleware } from '@ministryofjustice/hmpps-monitoring'
+import { monitoringMiddleware, type HealthComponent } from '@ministryofjustice/hmpps-monitoring'
 import type { Config } from './config'
 import { log } from './log'
 import type { SessionStore } from './session'
-
-type HealthComponent = NonNullable<Parameters<typeof monitoringMiddleware>[0]['healthComponents']>[number]
 
 // Redis is where visitors' answers are kept, so the app is not healthy
 // without it. Not checked when there is no store, which only happens in

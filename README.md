@@ -369,7 +369,7 @@ The postcode lookup uses the public postcodes.io API and needs no key.
 
 ## Logs
 
-In production, which means any deployed copy, the app writes its logs as JSON, one object to a line, in the [Elastic Common Schema](https://www.elastic.co/guide/en/ecs/current/index.html), the same shape as the funding data API's, so a log service can search both by field. Locally it writes plain text. "Production" here is `NODE_ENV=production`, which is how the app runs rather than which environment it is: Heroku's Node.js support sets it for every app, and the container image sets it, so a test or staging environment writes JSON too. Environments differ by their settings, not by `NODE_ENV`. Only a laptop, and `compose.yaml`, which sets `NODE_ENV=development`, get plain text. `LOG_FORMAT` overrides either way. Everything goes through `src/log.ts`: use `log.info`, `log.warn` and `log.error`, not `console`.
+In production, which means any deployed copy, the app writes its logs as JSON, one object to a line, in the [Elastic Common Schema](https://www.elastic.co/guide/en/ecs/current/index.html), the same shape as the funding data API's, so a log service can search both by field. Locally it writes plain text. "Production" here is `NODE_ENV=production`, which is how the app runs rather than which environment it is: the container image sets it, so a test or staging environment writes JSON too. Environments differ by their settings, not by `NODE_ENV`. Only a laptop, and `compose.yaml`, which sets `NODE_ENV=development`, get plain text. `LOG_FORMAT` overrides either way. Everything goes through `src/log.ts`: use `log.info`, `log.warn` and `log.error`, not `console`.
 
 In the JSON format there is **one line for each request**, with:
 
@@ -596,6 +596,7 @@ This only needs doing once, by someone with access to the Heroku app and admin a
 2. In this repository, go to **Settings > Environments > New environment** and create an environment called `heroku`. Under **Deployment branches and tags**, allow only `main`.
 3. In the `heroku` environment, add an environment secret called `HEROKU_API_KEY` containing the key from step 1.
 4. Set the app to run container images: `heroku stack:set container -a govuk-business-finding-funding`. The app keeps running as it is until the next deploy.
+5. Check that nothing else deploys or changes the app in a way the deploy script does not expect: automatic deploys from GitHub are off (under **Deploy**), preboot is off (`heroku features -a govuk-business-finding-funding`), and there is no `BUILD_NUMBER`, `GIT_REF` or `GIT_BRANCH` config var, which would replace the value in the image.
 
 To revoke deploy access, delete the authorisation in Heroku. To rotate the key, create a new authorisation, update the secret, then delete the old authorisation.
 
