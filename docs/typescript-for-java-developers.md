@@ -22,26 +22,26 @@ The pieces are smaller than their Spring equivalents, and less is done for you. 
 | `./gradlew bootRun` | `npm run dev` | Restarts when you save a file |
 | `./gradlew test` | `npm test` | |
 | `javac` | `tsc`, run by `npm run typecheck` and `npm run build` | See [Types are only checked when you ask](#types-are-only-checked-when-you-ask) |
-| The jar | The `dist` folder, with `node_modules`, `views` and `data` beside it | Nothing is packed into one file |
+| The jar | The `dist` folder, which holds the compiled code, the page templates and the data file, with `node_modules` beside it | Nothing is packed into one file |
 | Checkstyle and Spotless | ESLint and Prettier, run by `npm run lint` | The HMPPS rules and layout, as in the Funding admin. `npm run lint-fix` corrects the layout |
 
 ### In the code
 
 | In Java and Spring | Here | Where to look |
 | ------------------ | ---- | ------------- |
-| Spring Boot and Spring MVC | Express | `src/app.ts` |
-| `main` and `SpringApplication.run` | `src/server.ts` | Under 20 lines |
-| A `@RestController` method | A route handler: `router.get('/path', (req, res) => { ... })` | `src/journey/routes.ts` |
-| A servlet filter | Middleware: `app.use((req, res, next) => { ... })` | `src/app.ts`, `src/password.ts` |
-| `@ControllerAdvice` | The error handler, which is the last `app.use` and takes four arguments | The end of `src/app.ts` |
-| `application.yml` and `@Value` | `src/config.ts`, which reads `process.env` | One function, `loadConfig` |
-| `@Configuration` and the container | `createServices` in `src/app.ts` | Objects are made by hand and passed as arguments |
-| An interface with a real and a fake implementation | The same | `CompaniesHouse` in `src/companies-house.ts` |
-| Thymeleaf | Nunjucks templates | The `views` folder |
-| `HttpSession` | `req.session.answers` | `src/session.ts` |
-| A record | An `interface` or a `type` | `Answers` in `src/journey/answers.ts` |
-| An enum | A union of strings: `'loan' \| 'grant' \| 'equity'` | `src/funding/schemes.ts` |
-| `Optional<T>`, `@Nullable` | `T \| undefined`, or a `?` after the name | `Config` in `src/config.ts` |
+| Spring Boot and Spring MVC | Express | `server/app.ts` |
+| `main` and `SpringApplication.run` | `server.ts` | Under 20 lines |
+| A `@RestController` method | A route handler: `router.get('/path', (req, res) => { ... })` | `server/routes/journey/routes.ts` |
+| A servlet filter | Middleware: `app.use((req, res, next) => { ... })` | The `setUp*.ts` files in `server/middleware`, in the order `server/app.ts` adds them |
+| `@ControllerAdvice` | The error handler, which is the last `app.use` and takes four arguments | `server/errorHandler.ts` |
+| `application.yml` and `@Value` | `server/config.ts`, which reads `process.env` | One function, `loadConfig` |
+| `@Configuration` and the container | `createServices` in `server/services/index.ts` | Objects are made by hand and passed as arguments |
+| An interface with a real and a fake implementation | The same | `CompaniesHouse` in `server/data/companiesHouse.ts` |
+| Thymeleaf | Nunjucks templates | `server/views`: `pages` and `partials` |
+| `HttpSession` | `req.session.answers` | `server/middleware/session.ts`, with the stores in `server/data/sessionStore.ts` |
+| A record | An `interface` or a `type` | `Answers` in `server/routes/journey/answers.ts` |
+| An enum | A union of strings: `'loan' \| 'grant' \| 'equity'` | `server/data/funding/schemes.ts` |
+| `Optional<T>`, `@Nullable` | `T \| undefined`, or a `?` after the name | `Config` in `server/config.ts` |
 | `CompletableFuture<T>` | `Promise<T>`, with `async` and `await` | Every route that calls an outside service |
 | JUnit and AssertJ | `node:test` and `node:assert`, which come with Node.js | The `test` folder |
 | `@SpringBootTest` with a random port | `startServer()` in `test/helpers.ts` | Starts the real website for a test |
@@ -77,9 +77,9 @@ TypeScript's types exist only while the code is checked. The JavaScript that run
 
 In Java, Jackson fails if the JSON does not fit your class. Here, `await res.json()` gives you whatever arrived, and the type you give it is only a claim. So data from outside is checked by code written for the purpose:
 
-- settings, in `loadConfig` in `src/config.ts`
-- the funding schemes, in `checkFunding` in `src/funding/schemes.ts`
-- what the AI step returns, in `src/describe/interpreter.ts`
+- settings, in `loadConfig` in `server/config.ts`
+- the funding schemes, in `checkFunding` in `server/data/funding/schemes.ts`
+- what the AI step returns, in `server/data/interpreter/interpreter.ts`
 - every form, in its route handler
 
 When you bring data in from anywhere, check it. The compiler will not.
@@ -108,7 +108,7 @@ The rule to remember: if a function returns a `Promise`, put `await` in front of
 
 When you use the result, the types catch a missing `await`: you have a `Promise` where you wanted a value, and `npm run typecheck` reports it. When you do not use the result, as with `save` above, nothing warns you. Look for it when you review a change.
 
-An error thrown in an `async` handler goes to the error handler at the end of `src/app.ts`, which shows the "Sorry, there is a problem" page. So handlers here have no `try` and `catch` unless they do something particular with the error.
+An error thrown in an `async` handler goes to the error handler in `server/errorHandler.ts`, which shows the "Sorry, there is a problem" page. So handlers here have no `try` and `catch` unless they do something particular with the error.
 
 ### 5. There are two kinds of nothing
 
@@ -139,7 +139,7 @@ The last is how a record is changed here: by making a new one. Nothing is modifi
 
 ### 6. No container, no annotations
 
-Spring finds your classes, makes them and joins them up. Here, that is done by hand in one function, `createServices` in `src/app.ts`:
+Spring finds your classes, makes them and joins them up. Here, that is done by hand in one function, `createServices` in `server/services/index.ts`:
 
 ```ts
 if (config.companiesHouseApiKey) {
@@ -164,11 +164,11 @@ The services are then passed to the code that needs them as ordinary arguments. 
 
 Every question page has a route and a template. This is `/business-name`.
 
-The route, in `src/journey/routes.ts`, shortened a little:
+The route, in `server/routes/journey/routes.ts`, shortened a little:
 
 ```ts
 router.get('/business-name', (req, res) => {
-  res.render('journey/business-name', { backLink: '/', value: req.session.answers.companySearch })
+  res.render('pages/journey/businessName', { backLink: '/', value: req.session.answers.companySearch })
 })
 
 router.post('/business-name', async (req, res) => {
@@ -179,7 +179,7 @@ router.post('/business-name', async (req, res) => {
   else if (value.length > MAX_SEARCH_LENGTH) error = `Company name must be ${MAX_SEARCH_LENGTH} characters or less`
 
   if (error) {
-    return res.status(400).render('journey/business-name', { backLink: '/', value, error: { text: error, href: '#companyName' } })
+    return res.status(400).render('pages/journey/businessName', { backLink: '/', value, error: { text: error, href: '#companyName' } })
   }
   // ...
   await save(req, { ...answers, companySearch: value })
@@ -192,10 +192,10 @@ router.post('/business-name', async (req, res) => {
 
 That is the whole pattern, and every form page follows it.
 
-The template, in `views/journey/business-name.njk`, shortened a little:
+The template, in `server/views/pages/journey/businessName.njk`, shortened a little:
 
 ```njk
-{% extends "journey/layout.njk" %}
+{% extends "partials/journeyLayout.njk" %}
 
 {% set title = "What is your company called?" %}
 
