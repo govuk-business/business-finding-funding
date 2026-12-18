@@ -26,7 +26,7 @@ const nonce = (req: IncomingMessage, res: ServerResponse): string => `'nonce-${(
 //
 // It also keeps the website out of search results, because it is an
 // experiment.
-export default function webSecurity({ production }: WebSecurityOptions): Router {
+export default function setUpWebSecurity({ production }: WebSecurityOptions): Router {
   const router = express.Router()
 
   router.use((req, res, next) => {

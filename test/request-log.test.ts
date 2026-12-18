@@ -8,7 +8,7 @@ import { loadFunding } from '../server/data/funding/schemes'
 import { loadConfig } from '../server/config'
 import { setLogFormat, withRequestId } from '../logger'
 import { NotifyError, missingNotify, type Notify } from '../server/data/notify'
-import { MemoryStore } from '../server/middleware/session'
+import { MemoryStore } from '../server/data/sessionStore'
 import { answerEverything, Browser, startServer, type TestServer } from './helpers'
 
 // The request log: one JSON line for each request, in production's format.

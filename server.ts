@@ -1,4 +1,4 @@
-import { createApp } from './server/app'
+import createApp from './server/app'
 import { loadConfig } from './server/config'
 import { log, setLogFormat } from './logger'
 

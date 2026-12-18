@@ -33,7 +33,7 @@ function safeReturnUrl(value: unknown): string {
 // Asks for a single shared password before showing any page. Once entered,
 // a cookie signed with a key derived from the password keeps the visitor
 // signed in, so changing the password signs everyone out.
-export default function passwordProtection({ password, production }: PasswordOptions): Router {
+export default function setUpSitePassword({ password, production }: PasswordOptions): Router {
   const router = express.Router()
 
   if (!password) {

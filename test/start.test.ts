@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { after, before, test } from 'node:test'
 import type { Interpreter } from '../server/data/interpreter/interpreter'
-import { MemoryStore } from '../server/middleware/session'
+import { MemoryStore } from '../server/data/sessionStore'
 import { answerEverything, Browser, startServer, type TestServer } from './helpers'
 
 // The start page's links delete any answers from an earlier visit, so the

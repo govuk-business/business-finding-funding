@@ -2,7 +2,7 @@ import express, { type Router } from 'express'
 import { monitoringMiddleware, type HealthComponent } from '@ministryofjustice/hmpps-monitoring'
 import type { Config } from '../config'
 import { log } from '../../logger'
-import type { SessionStore } from './session'
+import type { SessionStore } from '../data/sessionStore'
 
 // Redis is where visitors' answers are kept, so the app is not healthy
 // without it. Not checked when there is no store, which only happens in
@@ -42,7 +42,7 @@ function sitePasswordHealth(config: Config): HealthComponent {
 // - /info says what was deployed
 //
 // None of them needs the password, and none shows anything secret.
-export default function healthChecks(config: Config, sessions?: SessionStore): Router {
+export default function setUpHealthChecks(config: Config, sessions?: SessionStore): Router {
   const router = express.Router()
 
   const middleware = monitoringMiddleware({

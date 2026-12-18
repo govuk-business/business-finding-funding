@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import Anthropic from '@anthropic-ai/sdk'
-import { createServices } from '../server/app'
+import { createServices } from '../server/services'
 import { AnthropicInterpreter, DEFAULT_MODEL, type MessagesClient } from '../server/data/interpreter/anthropic'
 import {
   checkedAnswers,
