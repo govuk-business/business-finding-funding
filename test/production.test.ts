@@ -15,7 +15,7 @@ after(() => {
 test('plain HTTP requests are redirected to HTTPS', async () => {
   const res = await fetch(`${server.baseUrl}/some/page`, {
     headers: { 'X-Forwarded-Proto': 'http' },
-    redirect: 'manual'
+    redirect: 'manual',
   })
 
   assert.equal(res.status, 301)
@@ -31,7 +31,7 @@ test('site is unavailable if SITE_PASSWORD is not set', async () => {
 
 test('the health check fails if SITE_PASSWORD is not set, so a deploy without it is rolled back', async () => {
   const health = await fetch(`${server.baseUrl}/health`)
-  const body = await health.json() as { status: string, components: Record<string, { status: string }> }
+  const body = (await health.json()) as { status: string; components: Record<string, { status: string }> }
 
   assert.equal(health.status, 500)
   assert.equal(body.status, 'DOWN')
@@ -48,7 +48,7 @@ test('journey pages show the error page if SESSION_SECRET is not set', async () 
       method: 'POST',
       headers: { ...headers, 'Content-Type': 'application/x-www-form-urlencoded' },
       body: new URLSearchParams({ password: 'secret', returnUrl: '/' }),
-      redirect: 'manual'
+      redirect: 'manual',
     })
     const cookie = (signIn.headers.get('set-cookie') ?? '').split(';')[0]
 
@@ -68,20 +68,22 @@ test('journey pages show the error page if REDIS_URL is not set', async () => {
   const headers = { 'X-Forwarded-Proto': 'https' }
   const logged: string[] = []
   const error = console.error
-  console.error = (err: unknown) => { logged.push(String(err)) }
+  console.error = (err: unknown) => {
+    logged.push(String(err))
+  }
 
   try {
     const signIn = await fetch(`${unconfigured.baseUrl}/password`, {
       method: 'POST',
       headers: { ...headers, 'Content-Type': 'application/x-www-form-urlencoded' },
       body: new URLSearchParams({ password: 'secret', returnUrl: '/' }),
-      redirect: 'manual'
+      redirect: 'manual',
     })
     const cookie = (signIn.headers.get('set-cookie') ?? '').split(';')[0]
 
     const journey = await fetch(`${unconfigured.baseUrl}/business-name`, { headers: { ...headers, Cookie: cookie } })
     assert.equal(journey.status, 500)
-    assert.ok(logged.some((line) => line.includes('REDIS_URL is not set')))
+    assert.ok(logged.some(line => line.includes('REDIS_URL is not set')))
 
     assert.equal((await fetch(`${unconfigured.baseUrl}/health`, { headers })).status, 200)
   } finally {

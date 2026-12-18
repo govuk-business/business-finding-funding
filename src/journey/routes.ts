@@ -3,7 +3,17 @@ import { isCompanyNumber, type CompaniesHouse } from '../companies-house'
 import { normalisePostcode, type Area, type PostcodeLookup } from '../postcodes'
 import type { Answers } from './answers'
 import { companyStatus, formatDate, linesHtml, tradingHistory } from './format'
-import { AMOUNTS, PURPOSES, QUESTIONS, TIMEFRAMES, YES_NO_NOT_SURE, label, validate, type ChoiceQuestion, type Option } from './questions'
+import {
+  AMOUNTS,
+  PURPOSES,
+  QUESTIONS,
+  TIMEFRAMES,
+  YES_NO_NOT_SURE,
+  label,
+  validate,
+  type ChoiceQuestion,
+  type Option,
+} from './questions'
 import { SECTORS } from './sectors'
 import { CHECK_ANSWERS, JOURNEY_PATHS, canVisit, nextPath, previousPath, tidy } from './steps'
 
@@ -17,13 +27,13 @@ interface JourneyOptions {
 
 const MAX_SEARCH_LENGTH = 160
 
-function field (req: Request, name: string): string {
+function field(req: Request, name: string): string {
   const value = (req.body as Record<string, unknown> | undefined)?.[name]
   return typeof value === 'string' ? value.trim() : ''
 }
 
 // Checkboxes send one value, several values or none.
-function fieldList (req: Request, name: string): string[] {
+function fieldList(req: Request, name: string): string[] {
   const value = (req.body as Record<string, unknown> | undefined)?.[name]
   const values = Array.isArray(value) ? value : [value]
   return values.filter((item): item is string => typeof item === 'string' && item !== '')
@@ -32,29 +42,29 @@ function fieldList (req: Request, name: string): string[] {
 // Answering a normal page ends any follow-up question from the AI step that
 // is still waiting for a reply, so a stale one cannot later replace answers
 // given since.
-function withoutWaitingFollowUp (answers: Answers): Answers {
-  const followUps = answers.followUps?.filter((followUp) => followUp.reply !== undefined)
+function withoutWaitingFollowUp(answers: Answers): Answers {
+  const followUps = answers.followUps?.filter(followUp => followUp.reply !== undefined)
   return followUps ? { ...answers, followUps } : answers
 }
 
-async function save (req: Request, answers: Answers): Promise<void> {
+async function save(req: Request, answers: Answers): Promise<void> {
   await req.session.save(tidy(withoutWaitingFollowUp(answers)))
 }
 
 // Moves on to the next question that has not been answered, which is the
 // check answers page if everything has been.
-function next (req: Request, res: Response): void {
+function next(req: Request, res: Response): void {
   res.redirect(nextPath(req.session.answers))
 }
 
 // A new funding area means the premises question, which names the area,
 // needs answering again.
-function withArea (answers: Answers, area: Area | undefined): Answers {
+function withArea(answers: Answers, area: Area | undefined): Answers {
   if (area?.postcode === answers.area?.postcode) return answers
   return { ...answers, area, areaConfirmed: false, premisesInArea: undefined }
 }
 
-export function journeyRoutes ({ companiesHouse, postcodes, session, startPage = '/' }: JourneyOptions): Router {
+export function journeyRoutes({ companiesHouse, postcodes, session, startPage = '/' }: JourneyOptions): Router {
   const router = express.Router()
 
   // Every page sends the visitor to the right question if they have skipped
@@ -70,7 +80,7 @@ export function journeyRoutes ({ companiesHouse, postcodes, session, startPage =
     res.redirect(nextPath(req.session.answers))
   })
 
-  function back (req: Request): string {
+  function back(req: Request): string {
     return previousPath(req.baseUrl || req.path, req.session.answers)
   }
 
@@ -88,7 +98,9 @@ export function journeyRoutes ({ companiesHouse, postcodes, session, startPage =
     else if (value.length > MAX_SEARCH_LENGTH) error = `Company name must be ${MAX_SEARCH_LENGTH} characters or less`
 
     if (error) {
-      return res.status(400).render('journey/business-name', { backLink: startPage, value, error: { text: error, href: '#companyName' } })
+      return res
+        .status(400)
+        .render('journey/business-name', { backLink: startPage, value, error: { text: error, href: '#companyName' } })
     }
 
     // Entering a company name leaves the description route. The answers
@@ -100,7 +112,7 @@ export function journeyRoutes ({ companiesHouse, postcodes, session, startPage =
 
   // Choose your company from the Companies House search results
 
-  async function searchResultsPage (req: Request, error?: string): Promise<object> {
+  async function searchResultsPage(req: Request, error?: string): Promise<object> {
     const term = req.session.answers.companySearch ?? ''
 
     return {
@@ -108,7 +120,7 @@ export function journeyRoutes ({ companiesHouse, postcodes, session, startPage =
       term,
       results: await companiesHouse.search(term),
       value: req.session.answers.company?.number,
-      error: error && { text: error, href: '#companyNumber' }
+      error: error && { text: error, href: '#companyNumber' },
     }
   }
 
@@ -126,9 +138,12 @@ export function journeyRoutes ({ companiesHouse, postcodes, session, startPage =
 
     // A different company means all the later answers need giving again.
     const { answers } = req.session
-    await save(req, answers.company?.number === company.number
-      ? { ...answers, company }
-      : { companySearch: answers.companySearch, company })
+    await save(
+      req,
+      answers.company?.number === company.number
+        ? { ...answers, company }
+        : { companySearch: answers.companySearch, company },
+    )
     next(req, res)
   })
 
@@ -143,7 +158,7 @@ export function journeyRoutes ({ companiesHouse, postcodes, session, startPage =
       status: companyStatus(company.status),
       tradingHistory: company.incorporatedOn && tradingHistory(company.incorporatedOn),
       incorporatedOn: company.incorporatedOn && formatDate(company.incorporatedOn),
-      addressHtml: linesHtml(company.addressLines)
+      addressHtml: linesHtml(company.addressLines),
     })
   })
 
@@ -154,11 +169,11 @@ export function journeyRoutes ({ companiesHouse, postcodes, session, startPage =
 
   // Do you want to use your registered address to find funding?
 
-  function registeredAddressPage (req: Request): object {
+  function registeredAddressPage(req: Request): object {
     return {
       backLink: back(req),
       addressHtml: linesHtml(req.session.answers.company!.addressLines),
-      value: req.session.answers.useRegisteredAddress
+      value: req.session.answers.useRegisteredAddress,
     }
   }
 
@@ -173,7 +188,7 @@ export function journeyRoutes ({ companiesHouse, postcodes, session, startPage =
     if (choice !== 'yes' && choice !== 'no') {
       return res.status(400).render('journey/registered-address', {
         ...registeredAddressPage(req),
-        error: { text: 'Select yes if you want to use this address to find funding', href: '#useRegisteredAddress' }
+        error: { text: 'Select yes if you want to use this address to find funding', href: '#useRegisteredAddress' },
       })
     }
 
@@ -196,9 +211,14 @@ export function journeyRoutes ({ companiesHouse, postcodes, session, startPage =
     answer: (answers: Answers, area: Area) => Answers
   }
 
-  function postcodeRoutes (page: PostcodePage): void {
+  function postcodeRoutes(page: PostcodePage): void {
     router.get(page.path, (req, res) => {
-      res.render('journey/postcode', { ...page, action: page.path, backLink: back(req), value: page.value(req.session.answers) })
+      res.render('journey/postcode', {
+        ...page,
+        action: page.path,
+        backLink: back(req),
+        value: page.value(req.session.answers),
+      })
     })
 
     router.post(page.path, async (req, res) => {
@@ -217,7 +237,7 @@ export function journeyRoutes ({ companiesHouse, postcodes, session, startPage =
           action: page.path,
           backLink: back(req),
           value,
-          error: { text: error, href: '#postcode' }
+          error: { text: error, href: '#postcode' },
         })
       }
 
@@ -230,18 +250,19 @@ export function journeyRoutes ({ companiesHouse, postcodes, session, startPage =
     path: '/postcode',
     title: 'Where do you want to find funding?',
     label: 'Postcode of the business premises or area',
-    value: (answers) => answers.useRegisteredAddress ? undefined : answers.area?.postcode,
-    answer: withArea
+    value: answers => (answers.useRegisteredAddress ? undefined : answers.area?.postcode),
+    answer: withArea,
   })
 
   postcodeRoutes({
     path: '/premises-postcode',
     title: 'Where is the property you want to buy or rent?',
     label: 'Postcode of the property or area',
-    value: (answers) => answers.premisesArea?.postcode,
-    answer: (answers, area) => area.postcode === answers.premisesArea?.postcode
-      ? answers
-      : { ...answers, premisesArea: area, premisesAreaConfirmed: false }
+    value: answers => answers.premisesArea?.postcode,
+    answer: (answers, area) =>
+      area.postcode === answers.premisesArea?.postcode
+        ? answers
+        : { ...answers, premisesArea: area, premisesAreaConfirmed: false },
   })
 
   // Confirm the local authority for a postcode
@@ -253,13 +274,13 @@ export function journeyRoutes ({ companiesHouse, postcodes, session, startPage =
     answer: (answers: Answers) => Answers
   }
 
-  function confirmAreaRoutes (page: ConfirmAreaPage): void {
+  function confirmAreaRoutes(page: ConfirmAreaPage): void {
     router.get(page.path, (req, res) => {
       res.render('journey/confirm-area', {
         action: page.path,
         changeLink: page.changeLink,
         backLink: back(req),
-        area: page.area(req.session.answers)
+        area: page.area(req.session.answers),
       })
     })
 
@@ -272,20 +293,20 @@ export function journeyRoutes ({ companiesHouse, postcodes, session, startPage =
   confirmAreaRoutes({
     path: '/confirm-area',
     changeLink: '/postcode',
-    area: (answers) => answers.area!,
-    answer: (answers) => ({ ...answers, areaConfirmed: true })
+    area: answers => answers.area!,
+    answer: answers => ({ ...answers, areaConfirmed: true }),
   })
 
   confirmAreaRoutes({
     path: '/confirm-premises-area',
     changeLink: '/premises-postcode',
-    area: (answers) => answers.premisesArea!,
-    answer: (answers) => ({ ...answers, premisesAreaConfirmed: true })
+    area: answers => answers.premisesArea!,
+    answer: answers => ({ ...answers, premisesAreaConfirmed: true }),
   })
 
   // Questions answered by choosing from a list
 
-  function questionPage (req: Request, question: ChoiceQuestion, values: string[], error?: string): object {
+  function questionPage(req: Request, question: ChoiceQuestion, values: string[], error?: string): object {
     const { answers } = req.session
 
     return {
@@ -294,14 +315,14 @@ export function journeyRoutes ({ companiesHouse, postcodes, session, startPage =
       title: question.title(answers),
       hintHtml: question.hintHtml?.(answers),
       values,
-      error: error && { text: error, href: `#${question.answer}` }
+      error: error && { text: error, href: `#${question.answer}` },
     }
   }
 
   for (const question of QUESTIONS) {
     router.get(question.path, (req, res) => {
       const answer = req.session.answers[question.answer]
-      const values = answer === undefined ? question.suggested?.(req.session.answers) ?? [] : [answer].flat()
+      const values = answer === undefined ? (question.suggested?.(req.session.answers) ?? []) : [answer].flat()
       res.render('journey/question', questionPage(req, question, values))
     })
 
@@ -327,21 +348,22 @@ export function journeyRoutes ({ companiesHouse, postcodes, session, startPage =
     const company = answers.company
     const area = answers.area!
 
-    function labels (options: Option[], values: string[] = []): { html: string } {
-      return { html: linesHtml(values.map((value) => label(options, value))) }
+    function labels(options: Option[], values: string[] = []): { html: string } {
+      return { html: linesHtml(values.map(value => label(options, value))) }
     }
 
-    function row (key: string, value: { text: string } | { html: string }, href: string): object {
+    function row(key: string, value: { text: string } | { html: string }, href: string): object {
       return {
         key: { text: key },
         value,
-        actions: { items: [{ href, text: 'Change', visuallyHiddenText: key.toLowerCase() }] }
+        actions: { items: [{ href, text: 'Change', visuallyHiddenText: key.toLowerCase() }] },
       }
     }
 
-    const premises = answers.premisesInArea === 'no' && answers.premisesArea
-      ? `${answers.premisesArea.localAuthority} (${answers.premisesArea.postcode})`
-      : area.localAuthority
+    const premises =
+      answers.premisesInArea === 'no' && answers.premisesArea
+        ? `${answers.premisesArea.localAuthority} (${answers.premisesArea.postcode})`
+        : area.localAuthority
     const yesNo = (value?: string): { text: string } => ({ text: label(YES_NO_NOT_SURE, value ?? '') })
 
     res.render('journey/check-answers', {
@@ -350,15 +372,19 @@ export function journeyRoutes ({ companiesHouse, postcodes, session, startPage =
       canChangeDescription: Boolean(answers.description),
       rows: [
         company && row('Company', { text: `${company.name} (${company.number})` }, '/business-name'),
-        row('Funding area', { text: `${area.localAuthority} (${area.postcode})` }, answers.useRegisteredAddress ? '/registered-address' : '/postcode'),
+        row(
+          'Funding area',
+          { text: `${area.localAuthority} (${area.postcode})` },
+          answers.useRegisteredAddress ? '/registered-address' : '/postcode',
+        ),
         row('Sector', labels(SECTORS, answers.sectors), '/sector'),
         row('What you’re trying to achieve', labels(PURPOSES, answers.purposes), '/purpose'),
         answers.premisesInArea && row('Property location', { text: premises }, '/premises-area'),
         row('How much you need', labels(AMOUNTS, answers.amounts), '/amount'),
         row('When you need it', { text: label(TIMEFRAMES, answers.timeframe ?? '') }, '/timeframe'),
         row('Can cover part of the costs', yesNo(answers.matchFunding), '/match-funding'),
-        answers.equity && row('Open to investors', yesNo(answers.equity), '/equity')
-      ].filter(Boolean)
+        answers.equity && row('Open to investors', yesNo(answers.equity), '/equity'),
+      ].filter(Boolean),
     })
   })
 

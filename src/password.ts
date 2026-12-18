@@ -20,20 +20,20 @@ const scrypt = promisify(crypto.scrypt) as (password: string, salt: string, keyl
 // The cookie holds a signature made with a key derived from the password,
 // rather than the password or a hash of it. scrypt is deliberately slow, so
 // the password cannot be guessed quickly from a copied cookie.
-async function signInToken (password: string): Promise<string> {
+async function signInToken(password: string): Promise<string> {
   const key = await scrypt(password, 'site-password', 32)
   return crypto.createHmac('sha256', key).update('signed-in').digest('hex')
 }
 
 // Only allow redirects to paths on this site.
-function safeReturnUrl (value: unknown): string {
+function safeReturnUrl(value: unknown): string {
   return typeof value === 'string' && /^\/(?![/\\])/.test(value) ? value : '/'
 }
 
 // Asks for a single shared password before showing any page. Once entered,
 // a cookie signed with a key derived from the password keeps the visitor
 // signed in, so changing the password signs everyone out.
-export function passwordProtection ({ password, production }: PasswordOptions): Router {
+export function passwordProtection({ password, production }: PasswordOptions): Router {
   const router = express.Router()
 
   if (!password) {
@@ -73,7 +73,7 @@ export function passwordProtection ({ password, production }: PasswordOptions): 
       maxAge: COOKIE_MAX_AGE_MS,
       httpOnly: true,
       sameSite: 'lax',
-      secure: production
+      secure: production,
     })
     res.redirect(returnUrl)
   })

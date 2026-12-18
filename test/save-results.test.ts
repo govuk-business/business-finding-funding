@@ -38,7 +38,7 @@ const KEY_SECRET = 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee'
 const API_KEY = `test_key-${SERVICE_ID}-${KEY_SECRET}`
 
 test('emails are sent to Notify with a token signed by the API key', async () => {
-  let request: { url: string, init: RequestInit } | undefined
+  let request: { url: string; init: RequestInit } | undefined
   const fetchFn = (async (url: string, init: RequestInit) => {
     request = { url, init }
     return new Response('{}', { status: 201 })
@@ -47,31 +47,42 @@ test('emails are sent to Notify with a token signed by the API key', async () =>
   await new NotifyApi(API_KEY, 'https://notify.example', fetchFn).sendEmail({
     templateId: 'template-1',
     emailAddress: 'name@example.com',
-    personalisation: { link: 'https://example.com/saved-results/abc' }
+    personalisation: { link: 'https://example.com/saved-results/abc' },
   })
 
   assert.equal(request?.url, 'https://notify.example/v2/notifications/email')
   assert.deepEqual(JSON.parse(String(request?.init.body)), {
     template_id: 'template-1',
     email_address: 'name@example.com',
-    personalisation: { link: 'https://example.com/saved-results/abc' }
+    personalisation: { link: 'https://example.com/saved-results/abc' },
   })
 
-  const [header, payload, signature] = (request?.init.headers as Record<string, string>).Authorization.replace('Bearer ', '').split('.')
+  const [header, payload, signature] = (request?.init.headers as Record<string, string>).Authorization.replace(
+    'Bearer ',
+    '',
+  ).split('.')
   assert.deepEqual(JSON.parse(Buffer.from(header, 'base64url').toString()), { typ: 'JWT', alg: 'HS256' })
   assert.equal(JSON.parse(Buffer.from(payload, 'base64url').toString()).iss, SERVICE_ID)
   assert.equal(signature, crypto.createHmac('sha256', KEY_SECRET).update(`${header}.${payload}`).digest('base64url'))
 })
 
 test('Notify errors are reported, and trial mode is recognised', async () => {
-  const fetchFn = (async () => new Response(JSON.stringify({
-    status_code: 400,
-    errors: [{ error: 'BadRequestError', message: 'Can’t send to this recipient using a team-only API key' }]
-  }), { status: 400 })) as unknown as typeof fetch
+  const fetchFn = (async () =>
+    new Response(
+      JSON.stringify({
+        status_code: 400,
+        errors: [{ error: 'BadRequestError', message: 'Can’t send to this recipient using a team-only API key' }],
+      }),
+      { status: 400 },
+    )) as unknown as typeof fetch
 
   await assert.rejects(
-    new NotifyApi(API_KEY, 'https://notify.example', fetchFn).sendEmail({ templateId: 't', emailAddress: 'a@example.com', personalisation: {} }),
-    (err: unknown) => err instanceof NotifyError && err.status === 400 && err.trialMode
+    new NotifyApi(API_KEY, 'https://notify.example', fetchFn).sendEmail({
+      templateId: 't',
+      emailAddress: 'a@example.com',
+      personalisation: {},
+    }),
+    (err: unknown) => err instanceof NotifyError && err.status === 400 && err.trialMode,
   )
   assert.throws(() => new NotifyApi('too-short'), /not a GOV.UK Notify API key/)
 })
@@ -109,7 +120,7 @@ test('an email address is needed, in the right format', async () => {
 
   for (const [email, error] of [
     ['', 'Enter your email address'],
-    ['name@', 'Enter an email address in the correct format, like name@example.com']
+    ['name@', 'Enter an email address in the correct format, like name@example.com'],
   ]) {
     const res = await b.post('/save-results', { email })
     assert.equal(res.status, 400)
@@ -158,12 +169,18 @@ test('a link that does not work says so', async () => {
 })
 
 test('if the email cannot be sent, the visitor is told', async () => {
-  const failing = (error: Error): Notify => ({ sendEmail: async () => { throw error } })
-  const trial = new NotifyError(400, [{ error: 'BadRequestError', message: 'Can’t send to this recipient when service is in trial mode' }])
+  const failing = (error: Error): Notify => ({
+    sendEmail: async () => {
+      throw error
+    },
+  })
+  const trial = new NotifyError(400, [
+    { error: 'BadRequestError', message: 'Can’t send to this recipient when service is in trial mode' },
+  ])
 
   for (const [error, message] of [
     [trial, 'This is a trial, so we can only send emails to people in the GOV.UK Notify team'],
-    [new Error('Notify is down'), 'Sorry, we could not send the email. Try again later.']
+    [new Error('Notify is down'), 'Sorry, we could not send the email. Try again later.'],
   ] as const) {
     const broken = await startServer({}, { notify: failing(error) })
     try {

@@ -4,7 +4,14 @@ import type { Answers } from '../journey/answers'
 import { DESCRIBE, nextPath, tidy } from '../journey/steps'
 import { loggable } from '../loggable'
 import { normalisePostcode, type Area, type PostcodeLookup } from '../postcodes'
-import { checkedAnswers, checkedInterpretation, usableQuestion, type Exchange, type Interpretation, type Interpreter } from './interpreter'
+import {
+  checkedAnswers,
+  checkedInterpretation,
+  usableQuestion,
+  type Exchange,
+  type Interpretation,
+  type Interpreter,
+} from './interpreter'
 import { log } from '../log'
 
 interface DescribeOptions {
@@ -31,7 +38,7 @@ const NOT_TYPED = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F-\u009F\u202A-\u
 // What the visitor typed in a field, tidied before it is checked, kept or
 // sent to the AI step. Browsers send line breaks as two characters, but
 // count them as one.
-function text (req: Request, name: string): string {
+function text(req: Request, name: string): string {
   const value = (req.body as Record<string, unknown> | undefined)?.[name]
   return typeof value === 'string' ? value.toWellFormed().replace(/\r\n/g, '\n').replace(NOT_TYPED, '').trim() : ''
 }
@@ -40,12 +47,12 @@ function text (req: Request, name: string): string {
 // bigger is refused before it is read.
 const FORM = { extended: false, limit: '20kb', parameterLimit: 10 }
 
-function today (): string {
+function today(): string {
   return new Date().toISOString().slice(0, 10)
 }
 
 // The follow-up question waiting for a reply, if there is one.
-function waiting (answers: Answers): string | undefined {
+function waiting(answers: Answers): string | undefined {
   const last = answers.followUps?.at(-1)
   return last && last.reply === undefined ? last.question : undefined
 }
@@ -54,9 +61,15 @@ function waiting (answers: Answers): string | undefined {
 // and the wording of this one. The form sends it back, so a reply typed on
 // a page showing an earlier question, for example in another tab, is not
 // read as the reply to the question that is waiting now.
-function shownAs (answers: Answers): string | undefined {
+function shownAs(answers: Answers): string | undefined {
   const question = waiting(answers)
-  return question && createHash('sha256').update(`${answers.followUps?.length ?? 0}\n${question}`).digest('hex').slice(0, 16)
+  return (
+    question &&
+    createHash('sha256')
+      .update(`${answers.followUps?.length ?? 0}\n${question}`)
+      .digest('hex')
+      .slice(0, 16)
+  )
 }
 
 // The pages where a visitor describes their business in their own words,
@@ -67,22 +80,28 @@ function shownAs (answers: Answers): string | undefined {
 // The visitor's description and replies are never written to the logs. When
 // something fails, only a message written to be logged is used (see
 // src/loggable.ts), because any other error's message could quote them.
-export function describeRoutes ({ interpreter, postcodes, session, startPage = '/', maxQuestions }: DescribeOptions): Router {
+export function describeRoutes({
+  interpreter,
+  postcodes,
+  session,
+  startPage = '/',
+  maxQuestions,
+}: DescribeOptions): Router {
   const router = express.Router()
 
   router.use(DESCRIBE, session, express.urlencoded(FORM))
 
-  function descriptionPage (value: string | undefined, error?: string): object {
+  function descriptionPage(value: string | undefined, error?: string): object {
     return {
       backLink: startPage,
       maxLength: MAX_DESCRIPTION_LENGTH,
       madeUp: interpreter.madeUp,
       value,
-      error: error && { text: error, href: '#description' }
+      error: error && { text: error, href: '#description' },
     }
   }
 
-  function questionPage (answers: Answers, value?: string, error?: string): object {
+  function questionPage(answers: Answers, value?: string, error?: string): object {
     return {
       backLink: DESCRIBE,
       maxLength: MAX_REPLY_LENGTH,
@@ -90,13 +109,13 @@ export function describeRoutes ({ interpreter, postcodes, session, startPage = '
       question: waiting(answers),
       asked: shownAs(answers),
       value,
-      error: error && { text: error, href: '#reply' }
+      error: error && { text: error, href: '#reply' },
     }
   }
 
   // A postcode in the description or a reply is looked up like any other.
   // If that fails, the postcode page asks for it.
-  async function findArea (postcode: unknown): Promise<Area | undefined> {
+  async function findArea(postcode: unknown): Promise<Area | undefined> {
     const normalised = typeof postcode === 'string' ? normalisePostcode(postcode) : undefined
     if (!normalised) return undefined
 
@@ -114,7 +133,7 @@ export function describeRoutes ({ interpreter, postcodes, session, startPage = '
   //
   // If the visitor may be in distress, the page saying where to get help is
   // shown first, once for each description.
-  async function carryOn (req: Request, res: Response, read: Answers, interpretation: Interpretation): Promise<void> {
+  async function carryOn(req: Request, res: Response, read: Answers, interpretation: Interpretation): Promise<void> {
     const answers = tidy(read)
     const asked = answers.followUps ?? []
     const question = asked.length < maxQuestions ? usableQuestion(interpretation.nextQuestion, answers) : undefined
@@ -123,19 +142,19 @@ export function describeRoutes ({ interpreter, postcodes, session, startPage = '
     await req.session.save({
       ...answers,
       ...(question && { followUps: [...asked, { question }] }),
-      ...(support && { supportShown: true })
+      ...(support && { supportShown: true }),
     })
     res.redirect(support ? SUPPORT : afterSupport(req.session.answers))
   }
 
   // Where the visitor goes on to: a follow-up question that is waiting, or
   // the first normal page that still needs an answer.
-  function afterSupport (answers: Answers): string {
+  function afterSupport(answers: Answers): string {
     return waiting(answers) ? QUESTION : nextPath(answers)
   }
 
   // The normal question pages take over if the AI step fails.
-  function notRead (res: Response, what: string, err: unknown, answers: Answers): void {
+  function notRead(res: Response, what: string, err: unknown, answers: Answers): void {
     log.error(`The AI step could not read ${what}: ${loggable(err)}`)
     res.status(503).render('describe/not-read', { backLink: DESCRIBE, what, next: nextPath(answers) })
   }
@@ -151,14 +170,17 @@ export function describeRoutes ({ interpreter, postcodes, session, startPage = '
     let error
 
     if (!value) error = 'Enter a description of your business and what you need funding for'
-    else if (value.length > MAX_DESCRIPTION_LENGTH) error = `Description must be ${MAX_DESCRIPTION_LENGTH.toLocaleString('en-GB')} characters or fewer`
+    else if (value.length > MAX_DESCRIPTION_LENGTH)
+      error = `Description must be ${MAX_DESCRIPTION_LENGTH.toLocaleString('en-GB')} characters or fewer`
 
     if (error) return res.status(400).render('describe/description', descriptionPage(value, error))
 
     let interpretation: Interpretation
 
     try {
-      interpretation = checkedInterpretation(await interpreter.interpret({ description: value, exchanges: [], today: today() }))
+      interpretation = checkedInterpretation(
+        await interpreter.interpret({ description: value, exchanges: [], today: today() }),
+      )
     } catch (err) {
       // A new description means the earlier answers need giving again, as
       // with a different company.
@@ -169,9 +191,18 @@ export function describeRoutes ({ interpreter, postcodes, session, startPage = '
     if (!interpretation.understood) {
       // Someone who may be in distress is not told their text was not good
       // enough. They are shown where to get help, and can try again.
-      if (interpretation.distress) return res.render('describe/support', { backLink: DESCRIBE, next: DESCRIBE, again: true })
+      if (interpretation.distress)
+        return res.render('describe/support', { backLink: DESCRIBE, next: DESCRIBE, again: true })
 
-      return res.status(400).render('describe/description', descriptionPage(value, 'We could not work out what your business needs. Add more detail, such as what your business does and what the money is for'))
+      return res
+        .status(400)
+        .render(
+          'describe/description',
+          descriptionPage(
+            value,
+            'We could not work out what your business needs. Add more detail, such as what your business does and what the money is for',
+          ),
+        )
     }
 
     const answers: Answers = { route: 'describe', description: value, ...checkedAnswers(interpretation.reading) }
@@ -185,7 +216,10 @@ export function describeRoutes ({ interpreter, postcodes, session, startPage = '
 
   router.get(SUPPORT, (req, res) => {
     const { answers } = req.session
-    res.render('describe/support', { backLink: DESCRIBE, next: answers.route === 'describe' ? afterSupport(answers) : DESCRIBE })
+    res.render('describe/support', {
+      backLink: DESCRIBE,
+      next: answers.route === 'describe' ? afterSupport(answers) : DESCRIBE,
+    })
   })
 
   // A follow-up question from the AI step
@@ -221,25 +255,34 @@ export function describeRoutes ({ interpreter, postcodes, session, startPage = '
     let error
 
     if (!reply) error = 'Enter an answer, or skip this question'
-    else if (reply.length > MAX_REPLY_LENGTH) error = `Answer must be ${MAX_REPLY_LENGTH.toLocaleString('en-GB')} characters or fewer`
+    else if (reply.length > MAX_REPLY_LENGTH)
+      error = `Answer must be ${MAX_REPLY_LENGTH.toLocaleString('en-GB')} characters or fewer`
 
     if (error) return res.status(400).render('describe/question', questionPage(answers, reply, error))
 
     const followUps = [...answered, { question, reply }]
-    const exchanges: Exchange[] = followUps.map((item) => ({ question: item.question, reply: item.reply ?? '' }))
+    const exchanges: Exchange[] = followUps.map(item => ({ question: item.question, reply: item.reply ?? '' }))
     let interpretation: Interpretation
 
     try {
-      interpretation = checkedInterpretation(await interpreter.interpret({ description: answers.description ?? '', exchanges, today: today() }))
+      interpretation = checkedInterpretation(
+        await interpreter.interpret({ description: answers.description ?? '', exchanges, today: today() }),
+      )
     } catch (err) {
       await req.session.save({ ...answers, followUps })
       return notRead(res, 'your answer', err, req.session.answers)
     }
 
     if (!interpretation.understood) {
-      if (interpretation.distress) return res.render('describe/support', { backLink: QUESTION, next: QUESTION, again: true })
+      if (interpretation.distress)
+        return res.render('describe/support', { backLink: QUESTION, next: QUESTION, again: true })
 
-      return res.status(400).render('describe/question', questionPage(answers, reply, 'We could not work out your answer. Say it another way, or skip this question'))
+      return res
+        .status(400)
+        .render(
+          'describe/question',
+          questionPage(answers, reply, 'We could not work out your answer. Say it another way, or skip this question'),
+        )
     }
 
     // The AI step reads everything again each time. An answer it gives this

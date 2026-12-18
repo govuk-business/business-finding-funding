@@ -9,17 +9,18 @@ const HOUR_MS = 60 * 60 * 1000
 //
 // The count is kept in this process. With more than one running, each has
 // its own count, so the provider's spending limit is still needed.
-export function limited (interpreter: Interpreter, maxPerHour: number, now: () => number = Date.now): Interpreter {
+export function limited(interpreter: Interpreter, maxPerHour: number, now: () => number = Date.now): Interpreter {
   let calls: number[] = []
 
   return {
     madeUp: interpreter.madeUp,
-    async interpret (conversation) {
-      calls = calls.filter((time) => time > now() - HOUR_MS)
-      if (calls.length >= maxPerHour) throw new LoggableError(`The limit of ${maxPerHour} calls to the AI step in an hour has been reached`)
+    async interpret(conversation) {
+      calls = calls.filter(time => time > now() - HOUR_MS)
+      if (calls.length >= maxPerHour)
+        throw new LoggableError(`The limit of ${maxPerHour} calls to the AI step in an hour has been reached`)
 
       calls.push(now())
       return interpreter.interpret(conversation)
-    }
+    },
   }
 }

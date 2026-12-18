@@ -7,8 +7,18 @@ import { sectorsForSicCodes } from '../src/journey/sectors'
 import { canVisit, nextPath, previousPath, tidy } from '../src/journey/steps'
 import type { Area } from '../src/postcodes'
 
-const MANCHESTER: Area = { postcode: 'M60 2LA', localAuthority: 'Manchester', localAuthorityCode: 'E08000003', country: 'England' }
-const LEEDS: Area = { postcode: 'LS1 1UR', localAuthority: 'Leeds', localAuthorityCode: 'E08000035', country: 'England' }
+const MANCHESTER: Area = {
+  postcode: 'M60 2LA',
+  localAuthority: 'Manchester',
+  localAuthorityCode: 'E08000003',
+  country: 'England',
+}
+const LEEDS: Area = {
+  postcode: 'LS1 1UR',
+  localAuthority: 'Leeds',
+  localAuthorityCode: 'E08000035',
+  country: 'England',
+}
 
 const COMPANY: Company = {
   number: '00000001',
@@ -16,7 +26,7 @@ const COMPANY: Company = {
   status: 'active',
   addressLines: ['1 Example Street', 'Manchester', 'M60 2LA'],
   postcode: 'M60 2LA',
-  sicCodes: ['10710']
+  sicCodes: ['10710'],
 }
 
 const UP_TO_AREA: Answers = {
@@ -25,7 +35,7 @@ const UP_TO_AREA: Answers = {
   companyConfirmed: true,
   useRegisteredAddress: true,
   area: MANCHESTER,
-  areaConfirmed: true
+  areaConfirmed: true,
 }
 
 const COMPLETE: Answers = {
@@ -34,17 +44,21 @@ const COMPLETE: Answers = {
   purposes: ['equipment'],
   amounts: ['up-to-10k'],
   timeframe: '1-to-3-months',
-  matchFunding: 'yes'
+  matchFunding: 'yes',
 }
 
-function question (path: string): typeof QUESTIONS[number] {
-  return QUESTIONS.find((q) => q.path === path)!
+function question(path: string): (typeof QUESTIONS)[number] {
+  return QUESTIONS.find(q => q.path === path)!
 }
 
 test('SIC codes suggest at most 3 sectors, without repeats', () => {
   assert.deepEqual(sectorsForSicCodes(['10710']), ['manufacturing'])
   assert.deepEqual(sectorsForSicCodes(['10710', '28290', '47110']), ['manufacturing', 'wholesale-retail'])
-  assert.deepEqual(sectorsForSicCodes(['01110', '41100', '62012', '85200']), ['agriculture', 'construction', 'technology'])
+  assert.deepEqual(sectorsForSicCodes(['01110', '41100', '62012', '85200']), [
+    'agriculture',
+    'construction',
+    'technology',
+  ])
   assert.deepEqual(sectorsForSicCodes(['84110', '99999']), [])
 })
 
@@ -83,13 +97,22 @@ test('back links skip questions that do not apply', () => {
   assert.equal(previousPath('/confirm-area', { ...UP_TO_AREA, useRegisteredAddress: false }), '/postcode')
   assert.equal(previousPath('/confirm-area', UP_TO_AREA), '/registered-address')
   assert.equal(previousPath('/amount', COMPLETE), '/purpose')
-  assert.equal(previousPath('/amount', { ...COMPLETE, purposes: ['premises'], premisesInArea: 'no' }), '/confirm-premises-area')
+  assert.equal(
+    previousPath('/amount', { ...COMPLETE, purposes: ['premises'], premisesInArea: 'no' }),
+    '/confirm-premises-area',
+  )
   assert.equal(previousPath('/check-answers', COMPLETE), '/match-funding')
   assert.equal(previousPath('/check-answers', { ...COMPLETE, matchFunding: 'no', equity: 'yes' }), '/equity')
 })
 
 test('answers to questions that no longer apply are removed', () => {
-  const tidied = tidy({ ...COMPLETE, premisesInArea: 'no', premisesArea: LEEDS, premisesAreaConfirmed: true, equity: 'yes' })
+  const tidied = tidy({
+    ...COMPLETE,
+    premisesInArea: 'no',
+    premisesArea: LEEDS,
+    premisesAreaConfirmed: true,
+    equity: 'yes',
+  })
 
   assert.equal(tidied.premisesInArea, undefined)
   assert.equal(tidied.premisesArea, undefined)
@@ -109,7 +132,10 @@ test('choice answers are checked', () => {
   assert.equal(validate(sector, ['manufacturing'], COMPLETE), undefined)
   assert.equal(validate(sector, [], COMPLETE), 'Select the sector your business is in')
   assert.equal(validate(sector, ['manufacturing', 'made-up'], COMPLETE), 'Select the sector your business is in')
-  assert.equal(validate(sector, ['manufacturing', 'construction', 'technology', 'education'], COMPLETE), 'Select 3 sectors or fewer')
+  assert.equal(
+    validate(sector, ['manufacturing', 'construction', 'technology', 'education'], COMPLETE),
+    'Select 3 sectors or fewer',
+  )
 
   assert.equal(validate(amount, ['up-to-10k', '10k-to-25k'], COMPLETE), undefined)
   assert.equal(validate(amount, ['not-sure'], COMPLETE), undefined)

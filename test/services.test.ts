@@ -5,8 +5,11 @@ import { companyStatus, formatDate, tradingHistory } from '../src/journey/format
 import { normalisePostcode, PostcodesIo } from '../src/postcodes'
 
 // A stand-in for fetch that records the request and returns the given response.
-function fakeFetch (status: number, body: unknown = {}): typeof fetch & { calls: Array<{ url: string, init?: RequestInit }> } {
-  const calls: Array<{ url: string, init?: RequestInit }> = []
+function fakeFetch(
+  status: number,
+  body: unknown = {},
+): typeof fetch & { calls: Array<{ url: string; init?: RequestInit }> } {
+  const calls: Array<{ url: string; init?: RequestInit }> = []
   const fn = async (url: string | URL | Request, init?: RequestInit): Promise<Response> => {
     calls.push({ url: String(url), init })
     return new Response(JSON.stringify(body), { status })
@@ -25,17 +28,32 @@ test('postcodes are tidied into the standard format', () => {
 
 test('postcodes.io results are turned into an area', async () => {
   const fetchFn = fakeFetch(200, {
-    result: { postcode: 'M60 2LA', country: 'England', region: 'North West', admin_district: 'Manchester', codes: { admin_district: 'E08000003' } }
+    result: {
+      postcode: 'M60 2LA',
+      country: 'England',
+      region: 'North West',
+      admin_district: 'Manchester',
+      codes: { admin_district: 'E08000003' },
+    },
   })
   const area = await new PostcodesIo('https://postcodes.test', fetchFn).find('m602la')
 
   assert.equal(fetchFn.calls[0].url, 'https://postcodes.test/postcodes/M60%202LA')
-  assert.deepEqual(area, { postcode: 'M60 2LA', localAuthority: 'Manchester', localAuthorityCode: 'E08000003', region: 'North West', country: 'England' })
+  assert.deepEqual(area, {
+    postcode: 'M60 2LA',
+    localAuthority: 'Manchester',
+    localAuthorityCode: 'E08000003',
+    region: 'North West',
+    country: 'England',
+  })
 })
 
 test('an unknown postcode is not found and a postcodes.io failure is an error', async () => {
   assert.equal(await new PostcodesIo('https://postcodes.test', fakeFetch(404)).find('ZZ99 9ZZ'), undefined)
-  await assert.rejects(new PostcodesIo('https://postcodes.test', fakeFetch(500)).find('M60 2LA'), /postcodes.io returned 500/)
+  await assert.rejects(
+    new PostcodesIo('https://postcodes.test', fakeFetch(500)).find('M60 2LA'),
+    /postcodes.io returned 500/,
+  )
 })
 
 test('an invalid postcode is not sent to postcodes.io', async () => {
@@ -46,13 +64,28 @@ test('an invalid postcode is not sent to postcodes.io', async () => {
 
 test('Companies House search sends the API key and returns names and addresses', async () => {
   const fetchFn = fakeFetch(200, {
-    items: [{ company_number: '04256886', title: 'MARKS AND SPENCER GROUP P.L.C.', address_snippet: 'Waterside House, 35 North Wharf Road, London, W2 1NW' }]
+    items: [
+      {
+        company_number: '04256886',
+        title: 'MARKS AND SPENCER GROUP P.L.C.',
+        address_snippet: 'Waterside House, 35 North Wharf Road, London, W2 1NW',
+      },
+    ],
   })
   const results = await new CompaniesHouseApi('test-key', 'https://ch.test', fetchFn).search('marks & spencer')
 
   assert.equal(fetchFn.calls[0].url, 'https://ch.test/search/companies?q=marks+%26+spencer&items_per_page=10')
-  assert.equal((fetchFn.calls[0].init?.headers as Record<string, string>).Authorization, `Basic ${Buffer.from('test-key:').toString('base64')}`)
-  assert.deepEqual(results, [{ number: '04256886', name: 'MARKS AND SPENCER GROUP P.L.C.', address: 'Waterside House, 35 North Wharf Road, London, W2 1NW' }])
+  assert.equal(
+    (fetchFn.calls[0].init?.headers as Record<string, string>).Authorization,
+    `Basic ${Buffer.from('test-key:').toString('base64')}`,
+  )
+  assert.deepEqual(results, [
+    {
+      number: '04256886',
+      name: 'MARKS AND SPENCER GROUP P.L.C.',
+      address: 'Waterside House, 35 North Wharf Road, London, W2 1NW',
+    },
+  ])
 })
 
 test('Companies House company profiles are turned into a company', async () => {
@@ -61,8 +94,13 @@ test('Companies House company profiles are turned into a company', async () => {
     company_name: 'GREGGS PLC',
     company_status: 'active',
     date_of_creation: '1951-12-29',
-    registered_office_address: { address_line_1: 'Greggs House', address_line_2: 'Quorum Business Park', locality: 'Newcastle Upon Tyne', postal_code: 'NE12 8BU' },
-    sic_codes: ['10710']
+    registered_office_address: {
+      address_line_1: 'Greggs House',
+      address_line_2: 'Quorum Business Park',
+      locality: 'Newcastle Upon Tyne',
+      postal_code: 'NE12 8BU',
+    },
+    sic_codes: ['10710'],
   })
   const company = await new CompaniesHouseApi('test-key', 'https://ch.test', fetchFn).getCompany('00502851')
 
@@ -74,13 +112,16 @@ test('Companies House company profiles are turned into a company', async () => {
     incorporatedOn: '1951-12-29',
     addressLines: ['Greggs House', 'Quorum Business Park', 'Newcastle Upon Tyne', 'NE12 8BU'],
     postcode: 'NE12 8BU',
-    sicCodes: ['10710']
+    sicCodes: ['10710'],
   })
 })
 
 test('an unknown company is not found and a Companies House failure is an error', async () => {
   assert.equal(await new CompaniesHouseApi('k', 'https://ch.test', fakeFetch(404)).getCompany('99999999'), undefined)
-  await assert.rejects(new CompaniesHouseApi('k', 'https://ch.test', fakeFetch(401)).search('x'), /Companies House returned 401 for \/search\/companies$/)
+  await assert.rejects(
+    new CompaniesHouseApi('k', 'https://ch.test', fakeFetch(401)).search('x'),
+    /Companies House returned 401 for \/search\/companies$/,
+  )
 })
 
 test('only company numbers are sent to Companies House', async () => {

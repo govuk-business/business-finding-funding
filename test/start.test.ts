@@ -11,7 +11,7 @@ const DESCRIPTION = 'We are a bakery in Manchester. We want a bigger oven.'
 
 const interpreter: Interpreter = {
   madeUp: false,
-  interpret: async () => ({ understood: true, reading: {} })
+  interpret: async () => ({ understood: true, reading: {} }),
 }
 
 let server: TestServer
@@ -25,12 +25,12 @@ after(() => {
   server.close()
 })
 
-function assertRedirect (res: Response, location: string): void {
+function assertRedirect(res: Response, location: string): void {
   assert.equal(res.status, 302, `expected a redirect to ${location}`)
   assert.equal(res.headers.get('location'), location)
 }
 
-function sessionIdOf (b: Browser): string {
+function sessionIdOf(b: Browser): string {
   const [id] = (b.cookie('session') ?? '').split('.')
   assert.ok(id, 'expected a session cookie')
   return id

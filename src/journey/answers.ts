@@ -46,7 +46,7 @@ export interface Answers {
 // The answers without the visitor's own words, or anything worked out about
 // how they are, for anything that leaves the session, such as an emailed
 // link.
-export function withoutOwnWords (answers: Answers): Answers {
+export function withoutOwnWords(answers: Answers): Answers {
   const result = { ...answers }
   delete result.description
   delete result.followUps

@@ -23,7 +23,7 @@ test('config uses defaults when nothing is set', () => {
     describeMaxQuestions: 3,
     describeMaxCallsPerHour: 300,
     startChoice: false,
-    logFormat: 'text'
+    logFormat: 'text',
   })
 })
 
@@ -49,7 +49,7 @@ test('config reads settings from the environment', () => {
       DESCRIBE_MAX_QUESTIONS: '5',
       DESCRIBE_MAX_CALLS_PER_HOUR: '50',
       START_CHOICE: 'true',
-      LOG_FORMAT: 'json'
+      LOG_FORMAT: 'json',
     }),
     {
       port: 8080,
@@ -71,8 +71,8 @@ test('config reads settings from the environment', () => {
       describeMaxQuestions: 5,
       describeMaxCallsPerHour: 50,
       startChoice: true,
-      logFormat: 'json'
-    }
+      logFormat: 'json',
+    },
   )
 })
 
@@ -86,7 +86,18 @@ test('the most follow-up questions is a whole number, or 3 if it is not', () => 
 })
 
 test('empty settings count as not set', () => {
-  const config = loadConfig({ SITE_PASSWORD: '', SESSION_SECRET: '', COMPANIES_HOUSE_API_KEY: '', NOTIFY_API_KEY: '', SERVICE_URL: '', FUNDING_API_URL: '', FUNDING_API_TOKEN: '', REDIS_URL: '', ANTHROPIC_API_KEY: '', ANTHROPIC_MODEL: ' ' })
+  const config = loadConfig({
+    SITE_PASSWORD: '',
+    SESSION_SECRET: '',
+    COMPANIES_HOUSE_API_KEY: '',
+    NOTIFY_API_KEY: '',
+    SERVICE_URL: '',
+    FUNDING_API_URL: '',
+    FUNDING_API_TOKEN: '',
+    REDIS_URL: '',
+    ANTHROPIC_API_KEY: '',
+    ANTHROPIC_MODEL: ' ',
+  })
 
   assert.equal(config.sitePassword, undefined)
   assert.equal(config.sessionSecret, undefined)

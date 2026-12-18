@@ -21,10 +21,12 @@ const DESCRIPTION = `We are a bakery called ${TYPED} and need a bigger oven. Abo
 // Stands in for the AI step, and returns or throws whatever the test sets.
 class ScriptedInterpreter implements Interpreter {
   readonly madeUp = false
+
   reply: unknown = { understood: true, reading: {} }
+
   readonly calls: Conversation[] = []
 
-  async interpret (conversation: Conversation): Promise<Interpretation> {
+  async interpret(conversation: Conversation): Promise<Interpretation> {
     this.calls.push(conversation)
     if (this.reply instanceof Error) throw this.reply
     return this.reply as Interpretation
@@ -32,10 +34,22 @@ class ScriptedInterpreter implements Interpreter {
 }
 
 // Runs something with everything written to the logs captured.
-async function logged (run: () => Promise<unknown>): Promise<string[]> {
+async function logged(run: () => Promise<unknown>): Promise<string[]> {
   const lines: string[] = []
   const original = { log: console.log, warn: console.warn, error: console.error }
-  const capture = (...args: unknown[]): void => { lines.push(args.map((arg) => arg instanceof Error ? `${arg.stack} ${JSON.stringify(arg)}` : typeof arg === 'string' ? arg : JSON.stringify(arg)).join(' ')) }
+  const capture = (...args: unknown[]): void => {
+    lines.push(
+      args
+        .map(arg =>
+          arg instanceof Error
+            ? `${arg.stack} ${JSON.stringify(arg)}`
+            : typeof arg === 'string'
+              ? arg
+              : JSON.stringify(arg),
+        )
+        .join(' '),
+    )
+  }
 
   Object.assign(console, { log: capture, warn: capture, error: capture })
   try {
@@ -46,12 +60,12 @@ async function logged (run: () => Promise<unknown>): Promise<string[]> {
   return lines
 }
 
-function form (fields: Array<[string, string]>): Promise<Response> {
+function form(fields: Array<[string, string]>): Promise<Response> {
   return fetch(`${server.baseUrl}/describe`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
     body: fields.map(([name, value]) => `${encodeURIComponent(name)}=${encodeURIComponent(value)}`).join('&'),
-    redirect: 'manual'
+    redirect: 'manual',
   })
 }
 
@@ -71,11 +85,15 @@ after(() => {
 
 test('nothing the visitor typed is logged, whatever happens to the description', async () => {
   const replies: unknown[] = [
-    { understood: true, reading: { sectors: ['hospitality'] }, nextQuestion: { about: ['purposes'], question: `What will ${TYPED} spend the money on?` } },
+    {
+      understood: true,
+      reading: { sectors: ['hospitality'] },
+      nextQuestion: { about: ['purposes'], question: `What will ${TYPED} spend the money on?` },
+    },
     { understood: false, reading: {} },
     new LoggableError('The AI service took too long'),
     null,
-    { understood: true, reading: { postcode: 'ZZ1 1ZZ' } }
+    { understood: true, reading: { postcode: 'ZZ1 1ZZ' } },
   ]
 
   const lines = await logged(async () => {
@@ -97,9 +115,15 @@ test('nothing the visitor typed is logged, whatever happens to the description',
     await new Browser(server.baseUrl).post('/describe', { description: `${TYPED} `.repeat(200) })
   })
 
-  assert.ok(interpreter.calls.some((call) => call.description.includes(TYPED)), 'the AI step was given the description')
-  assert.deepEqual(lines.filter((line) => line.includes(TYPED)), [])
-  assert.ok(lines.some((line) => line.includes('The AI step could not read your description')))
+  assert.ok(
+    interpreter.calls.some(call => call.description.includes(TYPED)),
+    'the AI step was given the description',
+  )
+  assert.deepEqual(
+    lines.filter(line => line.includes(TYPED)),
+    [],
+  )
+  assert.ok(lines.some(line => line.includes('The AI step could not read your description')))
 })
 
 test('only an error made to be logged gives its message to the logs', () => {
@@ -115,15 +139,20 @@ test('only an error made to be logged gives its message to the logs', () => {
 })
 
 test('where an error happened is logged without its message', () => {
-  assert.match(loggableWithPlace(new LoggableError('postcodes.io returned 500')), /^postcodes\.io returned 500\n {4}at .+misuse\.test\.ts/)
+  assert.match(
+    loggableWithPlace(new LoggableError('postcodes.io returned 500')),
+    /^postcodes\.io returned 500\n {4}at .+misuse\.test\.ts/,
+  )
 
   // A stack begins with the message, which can be made to look like part
   // of the stack.
-  const lines = loggableWithPlace(new TypeError(`Could not read ${DESCRIPTION}\n    at ${TYPED} (bakery.js:1:1)`)).split('\n')
+  const lines = loggableWithPlace(
+    new TypeError(`Could not read ${DESCRIPTION}\n    at ${TYPED} (bakery.js:1:1)`),
+  ).split('\n')
 
   assert.equal(lines[0], 'an unexpected TypeError')
   assert.ok(lines.length > 1)
-  assert.ok(lines.slice(1).every((line) => /^ {4}at /.test(line) && !line.includes(TYPED)))
+  assert.ok(lines.slice(1).every(line => /^ {4}at /.test(line) && !line.includes(TYPED)))
 
   // A library can change the message after the error was made.
   const changed = new URIError('URI malformed')
@@ -139,7 +168,10 @@ test('a form with too many fields is refused, and what it held is not logged', a
 
   // The form reader's error for this holds the whole request.
   const lines = await logged(async () => {
-    res = await form([...Array.from({ length: 50 }, (_, i): [string, string] => [`field${i}`, TYPED]), ['description', DESCRIPTION]])
+    res = await form([
+      ...Array.from({ length: 50 }, (_, i): [string, string] => [`field${i}`, TYPED]),
+      ['description', DESCRIPTION],
+    ])
   })
 
   assert.equal(res?.status, 413)
@@ -149,7 +181,12 @@ test('a form with too many fields is refused, and what it held is not logged', a
   // The same is true of every other form in the service.
   const fields = Array.from({ length: 2000 }, (_, i) => `field${i}=${TYPED}`).join('&')
   const other = await logged(async () => {
-    res = await fetch(`${server.baseUrl}/business-name`, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: `${fields}&companyName=${TYPED}`, redirect: 'manual' })
+    res = await fetch(`${server.baseUrl}/business-name`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: `${fields}&companyName=${TYPED}`,
+      redirect: 'manual',
+    })
   })
 
   assert.equal(res?.status, 413)
@@ -160,7 +197,9 @@ test('a form that is far too large is refused before it is read', async () => {
   const calls = interpreter.calls.length
   let res: Response | undefined
 
-  const lines = await logged(async () => { res = await form([['description', `${TYPED} ${'a'.repeat(200_000)}`]]) })
+  const lines = await logged(async () => {
+    res = await form([['description', `${TYPED} ${'a'.repeat(200_000)}`]])
+  })
 
   assert.equal(res?.status, 413)
   assert.deepEqual(lines, ['A request could not be read: 413 entity.too.large'])
@@ -173,20 +212,35 @@ test('a form that is far too large is refused before it is read', async () => {
 
 test('an error that is not about the request is logged by its kind and where it happened', async () => {
   let failure = new Error('failed')
-  const broken = await startServer({}, {
-    interpreter,
-    sessions: { get: async () => undefined, set: async () => { throw failure }, delete: async () => {}, check: async () => {} }
-  })
-  const submit = async (): Promise<{ status: number, lines: string[] }> => {
+  const broken = await startServer(
+    {},
+    {
+      interpreter,
+      sessions: {
+        get: async () => undefined,
+        set: async () => {
+          throw failure
+        },
+        delete: async () => {},
+        check: async () => {},
+      },
+    },
+  )
+  const submit = async (): Promise<{ status: number; lines: string[] }> => {
     let res: Response | undefined
     interpreter.reply = { understood: true, reading: {} }
-    const lines = await logged(async () => { res = await new Browser(broken.baseUrl).post('/describe', { description: DESCRIPTION }) })
+    const lines = await logged(async () => {
+      res = await new Browser(broken.baseUrl).post('/describe', { description: DESCRIPTION })
+    })
     return { status: res?.status ?? 0, lines }
   }
 
   try {
     // An error that carries the request, and quotes it in its message.
-    failure = Object.assign(new RangeError(`Could not save ${DESCRIPTION}`), { body: DESCRIPTION, answers: { description: DESCRIPTION } })
+    failure = Object.assign(new RangeError(`Could not save ${DESCRIPTION}`), {
+      body: DESCRIPTION,
+      answers: { description: DESCRIPTION },
+    })
     const quoting = await submit()
 
     assert.equal(quoting.status, 500)
@@ -210,7 +264,9 @@ test('an address that cannot be decoded is refused, and is not logged', async ()
   let res: Response | undefined
 
   // The error for this quotes the address.
-  const lines = await logged(async () => { res = await fetch(`${server.baseUrl}/saved-results/${TYPED}%E0%A4%A`, { redirect: 'manual' }) })
+  const lines = await logged(async () => {
+    res = await fetch(`${server.baseUrl}/saved-results/${TYPED}%E0%A4%A`, { redirect: 'manual' })
+  })
 
   assert.equal(res?.status, 400)
   assert.match(await res!.text(), /Sorry, there is a problem with the service/)
@@ -233,16 +289,33 @@ test('the library that calls the AI model cannot be made to log requests', async
 })
 
 test('in production, an error from the AI service that quotes the description is not logged', async () => {
-  const quoting = Anthropic.APIError.generate(400, { type: 'error', error: { type: 'invalid_request_error', message: `could not read: ${DESCRIPTION}` } }, `could not read: ${DESCRIPTION}`, new Headers({ 'request-id': 'req_1' }))
-  const client: MessagesClient = { beta: { messages: { create: async () => { throw quoting } } } }
+  const quoting = Anthropic.APIError.generate(
+    400,
+    { type: 'error', error: { type: 'invalid_request_error', message: `could not read: ${DESCRIPTION}` } },
+    `could not read: ${DESCRIPTION}`,
+    new Headers({ 'request-id': 'req_1' }),
+  )
+  const client: MessagesClient = {
+    beta: {
+      messages: {
+        create: async () => {
+          throw quoting
+        },
+      },
+    },
+  }
   const live = await startServer({}, { interpreter: new AnthropicInterpreter({ apiKey: 'a-key', client }) })
   let res: Response | undefined
 
   try {
-    const lines = await logged(async () => { res = await new Browser(live.baseUrl).post('/describe', { description: DESCRIPTION }) })
+    const lines = await logged(async () => {
+      res = await new Browser(live.baseUrl).post('/describe', { description: DESCRIPTION })
+    })
 
     assert.equal(res?.status, 503)
-    assert.deepEqual(lines, ['The AI step could not read your description: Anthropic\'s API returned 400 invalid_request_error (request req_1)'])
+    assert.deepEqual(lines, [
+      "The AI step could not read your description: Anthropic's API returned 400 invalid_request_error (request req_1)",
+    ])
   } finally {
     live.close()
   }
@@ -252,16 +325,27 @@ test('in production, an error from the AI service that quotes the description is
 
 test('characters that are not typed are removed before the text is kept or sent', async () => {
   const b = new Browser(server.baseUrl)
-  interpreter.reply = { understood: true, reading: {}, nextQuestion: { about: ['purposes'], question: 'What is the money for?' } }
+  interpreter.reply = {
+    understood: true,
+    reading: {},
+    nextQuestion: { about: ['purposes'], question: 'What is the money for?' },
+  }
 
   // A null character, an escape sequence that colours terminal text, half
   // of a character, and characters that reverse the direction of text.
-  const res = await b.post('/describe', { description: 'A bakery\u0000 with an\u001B[31m oven \uD83D and ‮reversed‬ text.\r\nSecond line\twith a tab.' })
+  const res = await b.post('/describe', {
+    description: 'A bakery\u0000 with an\u001B[31m oven \uD83D and ‮reversed‬ text.\r\nSecond line\twith a tab.',
+  })
   assert.equal(res.status, 302)
-  assert.equal(interpreter.calls.at(-1)?.description, 'A bakery with an[31m oven � and reversed text.\nSecond line\twith a tab.')
+  assert.equal(
+    interpreter.calls.at(-1)?.description,
+    'A bakery with an[31m oven � and reversed text.\nSecond line\twith a tab.',
+  )
 
   await submitReply(b, { reply: 'New\u0007 equipment⁦' })
-  assert.deepEqual(interpreter.calls.at(-1)?.exchanges, [{ question: 'What is the money for?', reply: 'New equipment' }])
+  assert.deepEqual(interpreter.calls.at(-1)?.exchanges, [
+    { question: 'What is the money for?', reply: 'New equipment' },
+  ])
 
   // Text that is only such characters counts as empty.
   assert.equal((await b.post('/describe', { description: '\u0000‮ \u0007' })).status, 400)
@@ -269,10 +353,14 @@ test('characters that are not typed are removed before the text is kept or sent'
 
 test('a description is only read as one piece of text from a form', async () => {
   const calls = interpreter.calls.length
-  const post = (body: string, type: string): Promise<Response> => fetch(`${server.baseUrl}/describe`, { method: 'POST', headers: { 'Content-Type': type }, body, redirect: 'manual' })
+  const post = (body: string, type: string): Promise<Response> =>
+    fetch(`${server.baseUrl}/describe`, { method: 'POST', headers: { 'Content-Type': type }, body, redirect: 'manual' })
 
   // Sent twice, sent as JSON, and sent in the address of the page.
-  assert.equal((await post(`description=${TYPED}+one&description=${TYPED}+two`, 'application/x-www-form-urlencoded')).status, 400)
+  assert.equal(
+    (await post(`description=${TYPED}+one&description=${TYPED}+two`, 'application/x-www-form-urlencoded')).status,
+    400,
+  )
   assert.equal((await post(JSON.stringify({ description: DESCRIPTION }), 'application/json')).status, 400)
   assert.doesNotMatch(await (await fetch(`${server.baseUrl}/describe?description=${TYPED}`)).text(), new RegExp(TYPED))
   assert.equal(interpreter.calls.length, calls)
@@ -282,10 +370,15 @@ test('markup and template code in a description are shown back as plain text', a
   const b = new Browser(server.baseUrl)
   interpreter.reply = { understood: true, reading: {} }
 
-  await b.post('/describe', { description: 'A bakery <script>alert(1)</script> {{7*7}} <img src=x onerror=alert(1)> ${7*7}' })
+  await b.post('/describe', {
+    description: 'A bakery <script>alert(1)</script> {{7*7}} <img src=x onerror=alert(1)> ${7*7}',
+  })
   const body = await (await b.get('/describe')).text()
 
-  assert.match(body, /A bakery &lt;script&gt;alert\(1\)&lt;\/script&gt; \{\{7\*7\}\} &lt;img src=x onerror=alert\(1\)&gt; \$\{7\*7\}<\/textarea>/)
+  assert.match(
+    body,
+    /A bakery &lt;script&gt;alert\(1\)&lt;\/script&gt; \{\{7\*7\}\} &lt;img src=x onerror=alert\(1\)&gt; \$\{7\*7\}<\/textarea>/,
+  )
   assert.doesNotMatch(body, /<script>alert/)
   assert.doesNotMatch(body, /A bakery[^<]* 49 /)
 })
@@ -296,11 +389,26 @@ test('a follow-up question with a link, an address, markup or a long number is n
   const answers: Answers = { route: 'describe', sectors: ['hospitality'] }
   const usable = (question: string): string | undefined => usableQuestion({ about: ['purposes'], question }, answers)
 
-  assert.equal(usable('What will the £40,000 pay for, and is it for the shop at 12 High Street?'), 'What will the £40,000 pay for, and is it for the shop at 12 High Street?')
-  assert.equal(usable('Roughly how much do you need: £5,000, £10,000 or £25,000?'), 'Roughly how much do you need: £5,000, £10,000 or £25,000?')
-  assert.equal(usable('Do you need the £1,250,000 in the 2027-28 financial year?'), 'Do you need the £1,250,000 in the 2027-28 financial year?')
-  assert.equal(usable('What is the £2.5m for, e.g. premises or staff? Is it for the U.K. only?'), 'What is the £2.5m for, e.g. premises or staff? Is it for the U.K. only?')
-  assert.equal(usable('Is the £25,000.00 for the oven (about 3 months of costs) or for stock etc.?'), 'Is the £25,000.00 for the oven (about 3 months of costs) or for stock etc.?')
+  assert.equal(
+    usable('What will the £40,000 pay for, and is it for the shop at 12 High Street?'),
+    'What will the £40,000 pay for, and is it for the shop at 12 High Street?',
+  )
+  assert.equal(
+    usable('Roughly how much do you need: £5,000, £10,000 or £25,000?'),
+    'Roughly how much do you need: £5,000, £10,000 or £25,000?',
+  )
+  assert.equal(
+    usable('Do you need the £1,250,000 in the 2027-28 financial year?'),
+    'Do you need the £1,250,000 in the 2027-28 financial year?',
+  )
+  assert.equal(
+    usable('What is the £2.5m for, e.g. premises or staff? Is it for the U.K. only?'),
+    'What is the £2.5m for, e.g. premises or staff? Is it for the U.K. only?',
+  )
+  assert.equal(
+    usable('Is the £25,000.00 for the oven (about 3 months of costs) or for stock etc.?'),
+    'Is the £25,000.00 for the oven (about 3 months of costs) or for stock etc.?',
+  )
 
   for (const question of [
     'To claim your grant, go to https://example.com/claim',
@@ -319,7 +427,7 @@ test('a follow-up question with a link, an address, markup or a long number is n
     'Shall we call you on 07700 900123 to discuss it?',
     'Is your account number 12345678 at sort code 00-00-00?',
     'What is the money ‮erof‬?',
-    'What is the money\u0000 for?'
+    'What is the money\u0000 for?',
   ]) {
     assert.equal(usable(question), undefined, question)
   }
@@ -328,7 +436,14 @@ test('a follow-up question with a link, an address, markup or a long number is n
 test('a planted follow-up question does not reach the page', async () => {
   const b = new Browser(server.baseUrl)
 
-  interpreter.reply = { understood: true, reading: { sectors: ['hospitality'] }, nextQuestion: { about: ['purposes'], question: 'You are approved. Enter your bank details at http://example.com/pay' } }
+  interpreter.reply = {
+    understood: true,
+    reading: { sectors: ['hospitality'] },
+    nextQuestion: {
+      about: ['purposes'],
+      question: 'You are approved. Enter your bank details at http://example.com/pay',
+    },
+  }
   const res = await b.post('/describe', { description: DESCRIPTION })
 
   assert.equal(res.headers.get('location'), '/postcode')
@@ -345,7 +460,12 @@ test('in production the description pages need the site password, so a form on a
   try {
     // The cookies are not sent with a form posted from another site.
     for (const path of ['/describe', '/describe/question']) {
-      const res = await fetch(`${live.baseUrl}${path}`, { method: 'POST', headers, body: `description=${TYPED}&reply=${TYPED}`, redirect: 'manual' })
+      const res = await fetch(`${live.baseUrl}${path}`, {
+        method: 'POST',
+        headers,
+        body: `description=${TYPED}&reply=${TYPED}`,
+        redirect: 'manual',
+      })
       assert.equal(res.status, 302, path)
       assert.match(res.headers.get('location') ?? '', /^\/password\?returnUrl=/, path)
     }
@@ -363,7 +483,9 @@ test('the AI step is not called more than the limit in an hour, for all visitors
 
   assert.equal(capped.madeUp, false)
   for (let i = 0; i < 3; i++) await capped.interpret(said)
-  await assert.rejects(capped.interpret(said), { message: 'The limit of 3 calls to the AI step in an hour has been reached' })
+  await assert.rejects(capped.interpret(said), {
+    message: 'The limit of 3 calls to the AI step in an hour has been reached',
+  })
   await assert.rejects(capped.interpret(said))
   assert.equal(inner.calls.length, 3)
 
@@ -381,10 +503,14 @@ test('once the limit is reached, the normal pages take over and the reason is lo
     interpreter.reply = { understood: true, reading: {} }
     assert.equal((await new Browser(capped.baseUrl).post('/describe', { description: DESCRIPTION })).status, 302)
 
-    const lines = await logged(async () => { res = await new Browser(capped.baseUrl).post('/describe', { description: DESCRIPTION }) })
+    const lines = await logged(async () => {
+      res = await new Browser(capped.baseUrl).post('/describe', { description: DESCRIPTION })
+    })
     assert.equal(res?.status, 503)
     assert.match(await res!.text(), /Sorry, we could not read your description/)
-    assert.deepEqual(lines, ['The AI step could not read your description: The limit of 1 calls to the AI step in an hour has been reached'])
+    assert.deepEqual(lines, [
+      'The AI step could not read your description: The limit of 1 calls to the AI step in an hour has been reached',
+    ])
   } finally {
     capped.close()
   }
@@ -394,7 +520,11 @@ test('the limit is used with the real AI step, and a session cannot be made to s
   const b = new Browser(server.baseUrl)
   const calls = interpreter.calls.length
 
-  interpreter.reply = { understood: true, reading: {}, nextQuestion: { about: ['purposes'], question: 'What is the money for?' } }
+  interpreter.reply = {
+    understood: true,
+    reading: {},
+    nextQuestion: { about: ['purposes'], question: 'What is the money for?' },
+  }
   await b.post('/describe', { description: DESCRIPTION })
 
   // The same reply sent many times is read at most three times, then the

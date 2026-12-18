@@ -33,7 +33,7 @@ export const SECTORS: Option[] = [
   { value: 'utilities', text: 'Utilities' },
   { value: 'waste', text: 'Waste Management' },
   { value: 'wholesale-retail', text: 'Wholesale and Retail Trade' },
-  { value: 'other', text: 'Other' }
+  { value: 'other', text: 'Other' },
 ]
 
 // The first 2 digits of a SIC 2007 code give its division. Divisions are
@@ -56,12 +56,12 @@ const SECTIONS: Array<[number, number, string]> = [
   [77, 82, 'administrative-support'],
   [85, 85, 'education'],
   [86, 88, 'human-health'],
-  [90, 93, 'arts-leisure']
+  [90, 93, 'arts-leisure'],
 ]
 
 // Suggests sectors from a company's SIC codes, at most 3, in the order of
 // the codes.
-export function sectorsForSicCodes (sicCodes: string[]): string[] {
+export function sectorsForSicCodes(sicCodes: string[]): string[] {
   const sectors = new Set<string>()
 
   for (const code of sicCodes) {

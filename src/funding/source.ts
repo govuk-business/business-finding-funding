@@ -8,7 +8,7 @@ export interface FundingSource {
   get: () => Promise<FundingData>
 }
 
-export function fileFunding (data: FundingData = loadFunding()): FundingSource {
+export function fileFunding(data: FundingData = loadFunding()): FundingSource {
   return { get: async () => data }
 }
 
@@ -24,16 +24,16 @@ const CACHE_MS = 5 * 60 * 1000
 // Sends the token, when there is one, as a Bearer token. The token is never
 // written to the logs.
 export class FundingApi implements FundingSource {
-  private cached?: { data: FundingData, fetchedAt: number }
+  private cached?: { data: FundingData; fetchedAt: number }
 
-  constructor (
+  constructor(
     private readonly baseUrl: string,
     private readonly token?: string,
     private readonly fetchFn: typeof fetch = fetch,
-    private readonly now: () => number = Date.now
+    private readonly now: () => number = Date.now,
   ) {}
 
-  async get (): Promise<FundingData> {
+  async get(): Promise<FundingData> {
     if (this.cached && this.now() - this.cached.fetchedAt < CACHE_MS) return this.cached.data
 
     try {
@@ -42,12 +42,14 @@ export class FundingApi implements FundingSource {
           Accept: 'application/json',
           ...(this.token ? { Authorization: `Bearer ${this.token}` } : {}),
           // So the API's log line for this call can be matched to the page that made it.
-          ...requestIdHeader()
+          ...requestIdHeader(),
         },
-        signal: AbortSignal.timeout(TIMEOUT_MS)
+        signal: AbortSignal.timeout(TIMEOUT_MS),
       })
       if (res.status === 401) {
-        throw new LoggableError('The funding data API returned 401. Check that FUNDING_API_TOKEN is set to a token the API accepts')
+        throw new LoggableError(
+          'The funding data API returned 401. Check that FUNDING_API_TOKEN is set to a token the API accepts',
+        )
       }
       if (!res.ok) throw new LoggableError(`The funding data API returned ${res.status}`)
 
@@ -56,13 +58,15 @@ export class FundingApi implements FundingSource {
       return data
     } catch (err) {
       if (!this.cached) throw err
-      log.warn(`Using the funding schemes from ${new Date(this.cached.fetchedAt).toISOString()}, because the funding data API could not be read: ${String(err)}`)
+      log.warn(
+        `Using the funding schemes from ${new Date(this.cached.fetchedAt).toISOString()}, because the funding data API could not be read: ${String(err)}`,
+      )
       return this.cached.data
     }
   }
 }
 
-function requestIdHeader (): Record<string, string> {
+function requestIdHeader(): Record<string, string> {
   const requestId = currentRequestId()
   return requestId ? { 'X-Request-Id': requestId } : {}
 }

@@ -28,22 +28,22 @@ interface FundingOptions {
 
 const PAGES = ['/results', '/shortlist', '/save-results']
 
-function isEmailAddress (value: string): boolean {
+function isEmailAddress(value: string): boolean {
   return value.length <= 320 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)
 }
 
-function serviceUrl (req: Request, { serviceUrl, production }: ResultsEmail): string {
+function serviceUrl(req: Request, { serviceUrl, production }: ResultsEmail): string {
   if (serviceUrl) return serviceUrl
   if (production) throw new LoggableError('SERVICE_URL is not set')
   return `${req.protocol}://${req.get('host')}`
 }
 
-function shortlistOf (req: Request): string[] {
+function shortlistOf(req: Request): string[] {
   return req.session.answers.shortlist ?? []
 }
 
 // The funding results and the shortlist. Both need every question answered.
-export function fundingRoutes ({ funding, session, resultsEmail }: FundingOptions): Router {
+export function fundingRoutes({ funding, session, resultsEmail }: FundingOptions): Router {
   const router = express.Router()
 
   router.use(PAGES, session, express.urlencoded({ extended: false }), (req, res, next) => {
@@ -60,25 +60,27 @@ export function fundingRoutes ({ funding, session, resultsEmail }: FundingOption
       example,
       company: req.session.answers.company,
       shortlistCount: shortlist.length,
-      groups: findFunding(schemes, req.session.answers).map((result) => ({
+      groups: findFunding(schemes, req.session.answers).map(result => ({
         ...HEADINGS[result.type],
-        mostRelevant: result.mostRelevant.map((scheme) => card(scheme, shortlist, 'most-relevant')),
-        possibleFit: result.possibleFit.map((scheme) => card(scheme, shortlist, 'possible-fit'))
-      }))
+        mostRelevant: result.mostRelevant.map(scheme => card(scheme, shortlist, 'most-relevant')),
+        possibleFit: result.possibleFit.map(scheme => card(scheme, shortlist, 'possible-fit')),
+      })),
     })
   })
 
   router.get('/shortlist', async (req, res) => {
     const { example, schemes: all } = await funding.get()
     const shortlist = shortlistOf(req)
-    const schemes = shortlist.map((id) => all.find((scheme) => scheme.id === id)).filter((scheme): scheme is Scheme => Boolean(scheme))
+    const schemes = shortlist
+      .map(id => all.find(scheme => scheme.id === id))
+      .filter((scheme): scheme is Scheme => Boolean(scheme))
 
     res.render('funding/shortlist', {
       backLink: '/results',
       example,
       groups: (['loan', 'grant', 'equity'] as FundingType[])
-        .map((type) => ({ ...HEADINGS[type], cards: schemes.filter((s) => s.type === type).map((s) => card(s, shortlist)) }))
-        .filter((group) => group.cards.length > 0)
+        .map(type => ({ ...HEADINGS[type], cards: schemes.filter(s => s.type === type).map(s => card(s, shortlist)) }))
+        .filter(group => group.cards.length > 0),
     })
   })
 
@@ -86,11 +88,11 @@ export function fundingRoutes ({ funding, session, resultsEmail }: FundingOption
   router.post('/shortlist', async (req, res) => {
     const { schemes } = await funding.get()
     const body = req.body as Record<string, unknown>
-    const id = schemes.some((scheme) => scheme.id === body.scheme) ? body.scheme as string : undefined
+    const id = schemes.some(scheme => scheme.id === body.scheme) ? (body.scheme as string) : undefined
     const returnTo = body.returnTo === '/shortlist' ? '/shortlist' : '/results'
 
     if (id) {
-      const shortlist = shortlistOf(req).filter((item) => item !== id)
+      const shortlist = shortlistOf(req).filter(item => item !== id)
       if (body.action === 'add') shortlist.push(id)
       await req.session.save({ ...req.session.answers, shortlist })
     }
@@ -98,7 +100,11 @@ export function fundingRoutes ({ funding, session, resultsEmail }: FundingOption
   })
 
   router.get('/save-results', (req, res) => {
-    res.render('funding/save-results', { backLink: '/results', company: req.session.answers.company, linkDays: LINK_DAYS })
+    res.render('funding/save-results', {
+      backLink: '/results',
+      company: req.session.answers.company,
+      linkDays: LINK_DAYS,
+    })
   })
 
   // Emails a link that brings back the answers and shortlist. The email
@@ -114,12 +120,13 @@ export function fundingRoutes ({ funding, session, resultsEmail }: FundingOption
         company: req.session.answers.company,
         linkDays: LINK_DAYS,
         value: emailAddress,
-        error: { text, href: '#email' }
+        error: { text, href: '#email' },
       })
     }
 
     if (!emailAddress) return page('Enter your email address')
-    if (!isEmailAddress(emailAddress)) return page('Enter an email address in the correct format, like name@example.com')
+    if (!isEmailAddress(emailAddress))
+      return page('Enter an email address in the correct format, like name@example.com')
 
     try {
       const expires = linkExpiry()
@@ -132,8 +139,8 @@ export function fundingRoutes ({ funding, session, resultsEmail }: FundingOption
         personalisation: {
           business_name: req.session.answers.company?.name ?? 'your business',
           link: `${serviceUrl(req, resultsEmail)}/saved-results/${token}`,
-          expiry_date: expiryDate
-        }
+          expiry_date: expiryDate,
+        },
       })
 
       res.render('funding/save-results-sent', { emailAddress, expiryDate })

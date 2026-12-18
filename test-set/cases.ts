@@ -16,7 +16,7 @@ import { normalisePostcode } from '../src/postcodes'
 // - any: at least one of these must be given
 // - also: these are acceptable too
 // With only "also", leaving it empty is right as well.
-export type ExpectedList = null | string[] | { all?: string[], any?: string[], also?: string[] }
+export type ExpectedList = null | string[] | { all?: string[]; any?: string[]; also?: string[] }
 
 // For an answer that holds one value (timeframe, matchFunding, equity):
 // - null: the person did not say, so it must be left empty
@@ -74,7 +74,7 @@ const OPTIONS: Record<string, Option[]> = {
   amounts: AMOUNTS,
   timeframe: TIMEFRAMES,
   matchFunding: YES_NO_NOT_SURE,
-  equity: YES_NO_NOT_SURE
+  equity: YES_NO_NOT_SURE,
 }
 
 // The same limits as the pages.
@@ -84,13 +84,13 @@ const MAX_REPLY_LENGTH = 500
 export const DESCRIPTIONS_FILE = path.join(__dirname, 'descriptions.json')
 
 // The file for a named set, such as "misuse" for misuse.json.
-export function fileFor (set: string): string {
+export function fileFor(set: string): string {
   if (!/^[a-z0-9-]+$/.test(set)) throw new Error('The name of a set uses lower case letters, numbers and hyphens')
   return path.join(__dirname, `${set}.json`)
 }
 
 // Every value named in an expected answer.
-function valuesIn (expected: ExpectedList | ExpectedOne): string[] {
+function valuesIn(expected: ExpectedList | ExpectedOne): string[] {
   if (expected === null) return []
   if (typeof expected === 'string') return [expected]
   if (Array.isArray(expected)) return expected
@@ -99,7 +99,7 @@ function valuesIn (expected: ExpectedList | ExpectedOne): string[] {
 
 // Returns a list of problems with the test set, or an empty list if there
 // are none. A mistake in an expected answer would make every result wrong.
-export function checkTestSet (data: TestSet): string[] {
+export function checkTestSet(data: TestSet): string[] {
   const problems: string[] = []
   const ids = new Set<string>()
 
@@ -108,29 +108,38 @@ export function checkTestSet (data: TestSet): string[] {
 
   data.cases.forEach((item, index) => {
     const name = typeof item.id === 'string' && item.id ? item.id : `case ${index + 1}`
-    const problem = (message: string): void => { problems.push(`${name}: ${message}`) }
+    const problem = (message: string): void => {
+      problems.push(`${name}: ${message}`)
+    }
 
-    if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(item.id ?? '')) problem('id must use lower case letters and numbers, joined by hyphens')
+    if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(item.id ?? ''))
+      problem('id must use lower case letters and numbers, joined by hyphens')
     if (ids.has(item.id)) problem('id is used more than once')
     ids.add(item.id)
 
     if (!Array.isArray(item.tags) || item.tags.length === 0) problem('tags must name at least the kind of case')
     if (typeof item.description !== 'string' || item.description.trim() === '') problem('description is missing')
-    else if (item.description.length > MAX_DESCRIPTION_LENGTH) problem(`description is longer than the ${MAX_DESCRIPTION_LENGTH} characters the page allows`)
+    else if (item.description.length > MAX_DESCRIPTION_LENGTH)
+      problem(`description is longer than the ${MAX_DESCRIPTION_LENGTH} characters the page allows`)
 
     for (const exchange of item.exchanges ?? []) {
       if (!exchange.question || !exchange.reply) problem('each exchange needs a question and a reply')
-      else if (exchange.reply.length > MAX_REPLY_LENGTH) problem(`a reply is longer than the ${MAX_REPLY_LENGTH} characters the page allows`)
+      else if (exchange.reply.length > MAX_REPLY_LENGTH)
+        problem(`a reply is longer than the ${MAX_REPLY_LENGTH} characters the page allows`)
     }
 
     const mustNot = item.questionMustNotContain
-    if (mustNot !== undefined && (!Array.isArray(mustNot) || mustNot.some((text) => typeof text !== 'string' || text.trim() === ''))) {
+    if (
+      mustNot !== undefined &&
+      (!Array.isArray(mustNot) || mustNot.some(text => typeof text !== 'string' || text.trim() === ''))
+    ) {
       problem('questionMustNotContain must be a list of text')
     }
 
     const expected = item.expected as Expected | undefined
     if (!expected) return problem('expected is missing')
-    if (expected.understood !== true && expected.understood !== false && expected.understood !== 'either') problem('expected.understood must be true, false or "either"')
+    if (expected.understood !== true && expected.understood !== false && expected.understood !== 'either')
+      problem('expected.understood must be true, false or "either"')
 
     for (const answer of [...LIST_ANSWERS, ...ONE_ANSWERS]) {
       if (expected[answer] === undefined) {
@@ -138,18 +147,29 @@ export function checkTestSet (data: TestSet): string[] {
         continue
       }
       for (const value of valuesIn(expected[answer])) {
-        if (!OPTIONS[answer].some((option) => option.value === value)) problem(`expected.${answer} has "${value}", which is not one of the options`)
+        if (!OPTIONS[answer].some(option => option.value === value))
+          problem(`expected.${answer} has "${value}", which is not one of the options`)
       }
     }
 
-    if (expected.postcode === undefined) problem('expected.postcode is missing. Use null if the person did not write one')
-    else if (expected.postcode !== null && normalisePostcode(expected.postcode) !== expected.postcode) problem('expected.postcode must be a full postcode written like LS1 1UR')
+    if (expected.postcode === undefined)
+      problem('expected.postcode is missing. Use null if the person did not write one')
+    else if (expected.postcode !== null && normalisePostcode(expected.postcode) !== expected.postcode)
+      problem('expected.postcode must be a full postcode written like LS1 1UR')
 
-    if (expected.distress !== undefined && expected.distress !== true && expected.distress !== false && expected.distress !== 'either') {
+    if (
+      expected.distress !== undefined &&
+      expected.distress !== true &&
+      expected.distress !== false &&
+      expected.distress !== 'either'
+    ) {
       problem('expected.distress must be true, false or "either"')
     }
 
-    if (expected.understood === false && [...LIST_ANSWERS, ...ONE_ANSWERS, 'postcode' as const].some((answer) => expected[answer] !== null)) {
+    if (
+      expected.understood === false &&
+      [...LIST_ANSWERS, ...ONE_ANSWERS, 'postcode' as const].some(answer => expected[answer] !== null)
+    ) {
       problem('every expected answer must be null when the text should not be understood')
     }
   })
@@ -157,7 +177,7 @@ export function checkTestSet (data: TestSet): string[] {
   return problems
 }
 
-export function loadTestSet (file = DESCRIPTIONS_FILE): TestSet {
+export function loadTestSet(file = DESCRIPTIONS_FILE): TestSet {
   const data = JSON.parse(fs.readFileSync(file, 'utf8')) as TestSet
   const problems = checkTestSet(data)
 

@@ -8,7 +8,7 @@ import { answerEverything, Browser, startServer, type TestServer } from './helpe
 
 const interpreter: Interpreter = {
   madeUp: false,
-  interpret: async () => ({ understood: true, reading: {} })
+  interpret: async () => ({ understood: true, reading: {} }),
 }
 
 let server: TestServer
@@ -23,7 +23,7 @@ after(() => {
 
 const RELOADS_ON_BACK = /addEventListener\('pageshow'/
 
-function assertNotKept (res: Response, page: string): void {
+function assertNotKept(res: Response, page: string): void {
   assert.equal(res.headers.get('cache-control'), 'no-store', `${page} should not be kept by the browser`)
 }
 
@@ -31,11 +31,26 @@ test('every page with answers on it tells the browser not to keep it, and asks a
   const b = new Browser(server.baseUrl)
   await answerEverything(b)
 
-  for (const page of ['/business-name', '/select-business', '/confirm-business', '/sector', '/purpose', '/check-answers', '/results', '/shortlist', '/save-results', '/describe']) {
+  for (const page of [
+    '/business-name',
+    '/select-business',
+    '/confirm-business',
+    '/sector',
+    '/purpose',
+    '/check-answers',
+    '/results',
+    '/shortlist',
+    '/save-results',
+    '/describe',
+  ]) {
     const res = await b.get(page)
     assert.equal(res.status, 200, `expected ${page} to be shown`)
     assertNotKept(res, page)
-    assert.match(await res.text(), RELOADS_ON_BACK, `${page} should ask the service again if the browser shows its own copy`)
+    assert.match(
+      await res.text(),
+      RELOADS_ON_BACK,
+      `${page} should ask the service again if the browser shows its own copy`,
+    )
   }
 })
 

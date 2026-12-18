@@ -47,7 +47,7 @@ export interface Services {
 // of a business with Anthropic's API when ANTHROPIC_API_KEY is set. Without
 // it, uses a made-up AI step when running locally, and does not offer that
 // route in production.
-export function createServices (config: Config): Services {
+export function createServices(config: Config): Services {
   let companiesHouse: CompaniesHouse
 
   if (config.companiesHouseApiKey) {
@@ -86,10 +86,12 @@ export function createServices (config: Config): Services {
   if (config.anthropicApiKey) {
     interpreter = limited(
       new AnthropicInterpreter({ apiKey: config.anthropicApiKey, model: config.anthropicModel }),
-      config.describeMaxCallsPerHour
+      config.describeMaxCallsPerHour,
     )
   } else if (!config.production) {
-    log.warn('ANTHROPIC_API_KEY is not set, so describing a business in your own words uses a made-up AI step, which only looks for key words')
+    log.warn(
+      'ANTHROPIC_API_KEY is not set, so describing a business in your own words uses a made-up AI step, which only looks for key words',
+    )
     interpreter = new MadeUpInterpreter()
   }
 
@@ -98,7 +100,7 @@ export function createServices (config: Config): Services {
 
 // Locally, a missing SESSION_SECRET is made up when the app starts, so
 // answers and emailed links stop working when it restarts.
-function sessionSecret (config: Config): string | undefined {
+function sessionSecret(config: Config): string | undefined {
   if (config.sessionSecret || config.production) return config.sessionSecret
   log.warn('SESSION_SECRET is not set, so answers will be lost when the app restarts')
   return crypto.randomBytes(32).toString('hex')
@@ -106,8 +108,8 @@ function sessionSecret (config: Config): string | undefined {
 
 // The status and kind of a request that could not be read. Undefined for any
 // other error.
-function unreadableRequest (err: unknown): { status: number, type: string } | undefined {
-  const { status, type } = (err ?? {}) as { status?: unknown, type?: unknown }
+function unreadableRequest(err: unknown): { status: number; type: string } | undefined {
+  const { status, type } = (err ?? {}) as { status?: unknown; type?: unknown }
   if (typeof status !== 'number' || status < 400 || status >= 500) return undefined
 
   // The form reader refused it, for example because it is too large or has
@@ -118,7 +120,7 @@ function unreadableRequest (err: unknown): { status: number, type: string } | un
   return undefined
 }
 
-export function createApp (config: Config, services: Services = createServices(config)): Express {
+export function createApp(config: Config, services: Services = createServices(config)): Express {
   const app = express()
 
   app.disable('x-powered-by')
@@ -129,7 +131,7 @@ export function createApp (config: Config, services: Services = createServices(c
   nunjucks.configure([viewsDir, govukFrontendDist], {
     autoescape: true,
     express: app,
-    noCache: !config.production
+    noCache: !config.production,
   })
   app.set('view engine', 'njk')
 
@@ -178,25 +180,29 @@ export function createApp (config: Config, services: Services = createServices(c
   app.use(startRoutes({ ...start, session: answers }))
   app.use(journeyRoutes({ ...services, session: answers, startPage: startPage(start) }))
   if (services.interpreter) {
-    app.use(describeRoutes({
-      interpreter: services.interpreter,
-      postcodes: services.postcodes,
-      session: answers,
-      startPage: startPage(start),
-      maxQuestions: config.describeMaxQuestions
-    }))
+    app.use(
+      describeRoutes({
+        interpreter: services.interpreter,
+        postcodes: services.postcodes,
+        session: answers,
+        startPage: startPage(start),
+        maxQuestions: config.describeMaxQuestions,
+      }),
+    )
   }
-  app.use(fundingRoutes({
-    funding: services.funding,
-    session: answers,
-    resultsEmail: {
-      notify: services.notify,
-      templateId: config.notifyResultsTemplateId,
-      serviceUrl: config.serviceUrl,
-      secret,
-      production: config.production
-    }
-  }))
+  app.use(
+    fundingRoutes({
+      funding: services.funding,
+      session: answers,
+      resultsEmail: {
+        notify: services.notify,
+        templateId: config.notifyResultsTemplateId,
+        serviceUrl: config.serviceUrl,
+        secret,
+        production: config.production,
+      },
+    }),
+  )
 
   app.use((req, res) => {
     res.status(404).render('404')

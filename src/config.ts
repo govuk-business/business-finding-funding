@@ -29,12 +29,12 @@ const DESCRIBE_MAX_QUESTIONS = 3
 const DESCRIBE_MAX_CALLS_PER_HOUR = 300
 
 // A whole number of 0 or more, or the default if it is missing or not one.
-function count (value: string | undefined, fallback: number): number {
+function count(value: string | undefined, fallback: number): number {
   return value !== undefined && /^\d+$/.test(value.trim()) ? Number(value) : fallback
 }
 
 // "json" or "text" as asked for, or JSON in production and text otherwise.
-function logFormat (env: NodeJS.ProcessEnv): LogFormat {
+function logFormat(env: NodeJS.ProcessEnv): LogFormat {
   const asked = env.LOG_FORMAT?.trim()
   if (asked === 'json' || asked === 'text') return asked
   return env.NODE_ENV === 'production' ? 'json' : 'text'
@@ -42,7 +42,7 @@ function logFormat (env: NodeJS.ProcessEnv): LogFormat {
 
 // All settings come from environment variables, read in one place, so the
 // app can move between hosting platforms without code changes.
-export function loadConfig (env: NodeJS.ProcessEnv = process.env): Config {
+export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   return {
     port: Number(env.PORT) || 3000,
     buildNumber: env.BUILD_NUMBER?.trim() || 'local',
@@ -81,6 +81,6 @@ export function loadConfig (env: NodeJS.ProcessEnv = process.env): Config {
     startChoice: env.START_CHOICE?.trim() === 'true',
     // How logs are written: "json" (one JSON object to a line, for a log
     // service to search) or "text". JSON in production unless set.
-    logFormat: logFormat(env)
+    logFormat: logFormat(env),
   }
 }
