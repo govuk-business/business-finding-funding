@@ -11,7 +11,7 @@ import { MadeUpInterpreter } from './describe/made-up'
 import { describeRoutes } from './describe/routes'
 import { fundingRoutes } from './funding/routes'
 import { fileFunding, FundingApi, type FundingSource } from './funding/source'
-import { info } from './info'
+import { healthChecks } from './health'
 import { journeyRoutes } from './journey/routes'
 import { log, requestLog } from './log'
 import { loggableWithPlace } from './loggable'
@@ -138,8 +138,14 @@ export function createApp (config: Config, services: Services = createServices(c
     next()
   })
 
-  // Heroku ends HTTPS at its router, so trust its X-Forwarded-Proto header
-  // and send any plain HTTP requests to HTTPS.
+  // Before the redirect to HTTPS and the password, because Kubernetes checks
+  // the app's health with plain HTTP, and a deploy checks it without the
+  // password.
+  app.use(healthChecks(config, services.sessions))
+
+  // Heroku ends HTTPS at its router, as a load balancer will on AWS, so
+  // trust its X-Forwarded-Proto header and send any plain HTTP requests to
+  // HTTPS.
   if (config.production) {
     app.set('trust proxy', 1)
     app.use((req, res, next) => {
@@ -160,21 +166,6 @@ export function createApp (config: Config, services: Services = createServices(c
 
   app.get('/robots.txt', (req, res) => {
     res.type('text/plain').send('User-agent: *\nDisallow: /\n')
-  })
-
-  // Also checks Redis, so a deploy fails if the app cannot keep answers.
-  app.get('/health', async (req, res) => {
-    try {
-      await services.sessions?.check()
-      res.json({ status: 'ok' })
-    } catch (err) {
-      log.error(`Health check failed, because Redis could not be reached: ${(err as Error).message}`)
-      res.status(503).json({ status: 'error' })
-    }
-  })
-
-  app.get('/info', (req, res) => {
-    res.json(info())
   })
 
   const describe = Boolean(services.interpreter)

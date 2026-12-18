@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict'
 import { after, before, test } from 'node:test'
-import type { Info } from '../src/info'
 import { startServer, type TestServer } from './helpers'
 
 const PASSWORD = 'test-password'
@@ -92,33 +91,49 @@ test('start page renders with the GOV.UK template once signed in', async () => {
   assert.equal(res.headers.get('x-robots-tag'), 'noindex, nofollow')
 })
 
-test('health check is open and returns ok', async () => {
+test('health check is open, checks Redis and says which commit is running', async () => {
   const res = await fetch(`${server.baseUrl}/health`)
+  const body = await res.json() as { status: string, components: unknown, build: unknown }
 
   assert.equal(res.status, 200)
-  assert.deepEqual(await res.json(), { status: 'ok' })
+  assert.equal(body.status, 'UP')
+  assert.deepEqual(body.components, { redis: { status: 'UP' } })
+  assert.deepEqual(body.build, { buildNumber: 'test', gitRef: 'test-git-ref' })
 })
 
-test('info is only available once signed in', async () => {
+test('ping is open and says the app is running', async () => {
+  const res = await fetch(`${server.baseUrl}/ping`)
+
+  assert.equal(res.status, 200)
+  assert.deepEqual(await res.json(), { status: 'UP' })
+})
+
+test('info is open and says what was deployed', async () => {
   const res = await fetch(`${server.baseUrl}/info`, { redirect: 'manual' })
-
-  assert.equal(res.status, 302)
-  assert.equal(res.headers.get('location'), '/password?returnUrl=%2Finfo')
-})
-
-test('info reports the version, runtime and stack', async () => {
-  process.env.STACK = 'heroku-test'
-  const res = await fetch(`${server.baseUrl}/info`, { headers: { Cookie: cookie } })
-  const body = await res.json() as Info
-  delete process.env.STACK
+  const body = await res.json() as { git: unknown, build: { name: string, version: string }, productId: string, uptime: unknown }
 
   assert.equal(res.status, 200)
-  assert.equal(body.version, require('../package.json').version)
-  assert.equal(body.node, process.version)
-  assert.equal(body.stack, 'heroku-test')
-  assert.ok('operatingSystem' in body)
-  assert.ok(!Number.isNaN(Date.parse(body.startedAt)))
-  assert.equal(typeof body.uptimeSeconds, 'number')
+  assert.deepEqual(body.git, { branch: 'test' })
+  assert.equal(body.build.name, 'business-finding-funding')
+  assert.equal(body.build.version, 'test')
+  assert.equal(body.productId, 'finding-funding')
+  assert.equal(typeof body.uptime, 'number')
+})
+
+test('health checks work over plain HTTP in production, without being sent to HTTPS', async () => {
+  const production = await startServer({ production: true, sitePassword: PASSWORD })
+  try {
+    for (const check of ['/health', '/ping', '/info']) {
+      const res = await fetch(`${production.baseUrl}${check}`, { redirect: 'manual' })
+      assert.equal(res.status, 200, check)
+    }
+    const health = await (await fetch(`${production.baseUrl}/health`)).json() as { components: unknown }
+    assert.deepEqual(health.components, { redis: { status: 'UP' }, sitePassword: { status: 'UP' } })
+    const page = await fetch(`${production.baseUrl}/`, { redirect: 'manual' })
+    assert.equal(page.status, 301)
+  } finally {
+    production.close()
+  }
 })
 
 test('GOV.UK Frontend assets are open', async () => {

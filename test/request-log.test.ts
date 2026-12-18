@@ -128,6 +128,7 @@ test('the IP address is not logged', async () => {
 test('files and health checks are not logged when they work', async () => {
   assert.equal((await get('/assets/govuk-frontend.min.css')).status, 200)
   assert.equal((await get('/health')).status, 200)
+  assert.equal((await get('/ping')).status, 200)
 
   assert.deepEqual(await requestLines(0), [])
 })
@@ -194,7 +195,7 @@ test('files and health checks are logged when they fail, without the address', a
   const failing = await startServer({}, { sessions: new UnreachableRedis() })
   try {
     assert.equal((await get('/assets/ZEBRAFINCH.css')).status, 404)
-    assert.equal((await get('/health', {}, failing.baseUrl)).status, 503)
+    assert.equal((await get('/health', {}, failing.baseUrl)).status, 500)
   } finally {
     failing.close()
   }
@@ -203,7 +204,7 @@ test('files and health checks are logged when they fail, without the address', a
   assert.equal(file.url.path, '(no page)')
   assert.equal(file.http.response.status_code, 404)
   assert.equal(health.url.path, '/health')
-  assert.equal(health.http.response.status_code, 503)
+  assert.equal(health.http.response.status_code, 500)
   assert.ok(!lines.join('\n').includes('ZEBRAFINCH'))
 })
 

@@ -18,7 +18,7 @@ export interface TestServer {
 // keeps answers in memory.
 export async function startServer (config: Partial<Config> = {}, services: Partial<Services> = {}): Promise<TestServer> {
   const app = createApp(
-    { port: 0, production: false, sessionSecret: 'test-session-secret', describeMaxQuestions: 3, describeMaxCallsPerHour: 300, startChoice: false, logFormat: 'text', ...config },
+    { port: 0, buildNumber: 'test', gitRef: 'test-git-ref', branchName: 'test', production: false, sessionSecret: 'test-session-secret', describeMaxQuestions: 3, describeMaxCallsPerHour: 300, startChoice: false, logFormat: 'text', ...config },
     { companiesHouse: new FakeCompaniesHouse(), postcodes: new FakePostcodes(), funding: fileFunding(), notify: new FakeNotify(), sessions: new MemoryStore(), ...services }
   )
   const server = app.listen(0)

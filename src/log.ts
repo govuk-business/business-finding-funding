@@ -78,6 +78,9 @@ function place (into: Record<string, unknown>, [first, ...rest]: string[], value
   place(inner, rest, value)
 }
 
+// Asked for often by the platform, so only logged when they fail.
+const HEALTH_CHECKS = ['/health', '/ping']
+
 // Letters, numbers, dots, hyphens and underscores only, so a visitor cannot
 // add anything else to the logs through the header.
 const PLAIN_ID = /^[A-Za-z0-9._-]{1,128}$/
@@ -100,7 +103,7 @@ const PLAIN_ID = /^[A-Za-z0-9._-]{1,128}$/
 // A request the visitor gave up on, or that the platform cut off, has no
 // status, so it is logged as "aborted" without one.
 //
-// Files under /assets and health checks are only logged when they fail. In
+// Files under /assets, /health and /ping are only logged when they fail. In
 // the text format, used locally, requests are not logged at all.
 //
 // The identifier comes from the X-Request-Id header, which Heroku's router
@@ -121,7 +124,7 @@ export function requestLog (req: Request, res: Response, next: NextFunction): vo
     // The address as sent, without its query string. Not req.path, which is
     // shortened while a file under /assets is being sent.
     const address = req.originalUrl.split('?')[0]
-    if (finished && status < 400 && (address.startsWith('/assets/') || address === '/health')) return
+    if (finished && status < 400 && (address.startsWith('/assets/') || HEALTH_CHECKS.includes(address))) return
 
     const route = req.route?.path
     const page = typeof route === 'string' ? route : '(no page)'

@@ -2,6 +2,11 @@ import type { LogFormat } from './log'
 
 export interface Config {
   port: number
+  // What was deployed, shown at /health and /info. The container image sets
+  // them. "local" when the app is run any other way.
+  buildNumber: string
+  gitRef: string
+  branchName: string
   production: boolean
   sitePassword?: string
   sessionSecret?: string
@@ -40,6 +45,9 @@ function logFormat (env: NodeJS.ProcessEnv): LogFormat {
 export function loadConfig (env: NodeJS.ProcessEnv = process.env): Config {
   return {
     port: Number(env.PORT) || 3000,
+    buildNumber: env.BUILD_NUMBER?.trim() || 'local',
+    gitRef: env.GIT_REF?.trim() || 'local',
+    branchName: env.GIT_BRANCH?.trim() || 'local',
     production: env.NODE_ENV === 'production',
     sitePassword: env.SITE_PASSWORD || undefined,
     sessionSecret: env.SESSION_SECRET || undefined,

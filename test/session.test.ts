@@ -36,8 +36,10 @@ test('the health check fails, and the questions show the error page, if answers 
 
   try {
     const health = await fetch(`${site.baseUrl}/health`)
-    assert.equal(health.status, 503)
-    assert.deepEqual(await health.json(), { status: 'error' })
+    assert.equal(health.status, 500)
+    const body = await health.json() as { status: string, components: unknown }
+    assert.equal(body.status, 'DOWN')
+    assert.deepEqual(body.components, { redis: { status: 'DOWN' } })
 
     const res = await new Browser(site.baseUrl).post('/business-name', { companyName: 'example' })
     assert.equal(res.status, 500)
@@ -108,7 +110,7 @@ test('the questions can be answered with the answers kept in Redis', { skip }, a
     const saved = JSON.parse(await inspect.get(`${prefix}${id}`) ?? '{}')
     assert.equal(saved.company.name, 'EXAMPLE BAKERY LIMITED')
 
-    assert.deepEqual(await (await fetch(`${site.baseUrl}/health`)).json(), { status: 'ok' })
+    assert.equal((await (await fetch(`${site.baseUrl}/health`)).json() as { status: string }).status, 'UP')
   } finally {
     site.close()
   }
