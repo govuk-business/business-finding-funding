@@ -55,47 +55,39 @@ Every response also sends an `X-Robots-Tag: noindex, nofollow` header so the sit
 
 ## How the code is organised
 
-| File                 | Purpose                                                        |
-| -------------------- | -------------------------------------------------------------- |
-| `src/config.ts`      | Reads all settings from environment variables, in one place     |
-| `src/app.ts`         | Creates the Express application from those settings             |
-| `src/server.ts`      | Starts the application on a port. The only file tied to running as a long-lived server |
-| `src/password.ts`    | Shared password protection                                      |
-| `src/web-security.ts` | Security headers, as in the Funding admin. See [Security headers](#security-headers) |
-| `src/session.ts`     | Keeps the visitor's answers in Redis. See [Visitors' answers](#visitors-answers) |
-| `src/companies-house.ts` | Searches for companies and gets their details from Companies House |
-| `src/postcodes.ts`   | Checks postcodes and finds their local authority using [postcodes.io](https://postcodes.io/) |
-| `src/journey/steps.ts` | The order of the questions, when each one applies, and which page comes next |
-| `src/journey/questions.ts` | The questions answered by choosing from a list: wording, options and error messages |
-| `src/journey/sectors.ts` | The sectors, and how they are suggested from SIC codes   |
-| `src/journey/routes.ts` | The Express routes for the question pages                 |
-| `src/describe/interpreter.ts` | What the AI step must do, and the checks on what it returns |
-| `src/describe/prompt.ts` | The instructions given to the AI model, and the form its reply must take, built from the same option lists as the question pages |
-| `src/describe/anthropic.ts` | The AI step, calling a model through Anthropic's API |
-| `src/describe/made-up.ts` | A made-up AI step that looks for key words, for running locally without a key |
-| `src/describe/routes.ts` | The Express routes for the pages where a visitor describes their business and answers follow-up questions |
-| `src/log.ts`         | Writing to the logs, as JSON in production, and the request log. See [Logs](#logs) |
-| `src/loggable.ts`    | Which errors may have their message written to the logs, so that what a visitor typed never is |
-| `src/funding/schemes.ts` | The format of the funding data, and the checks run on it when the app starts |
-| `src/funding/source.ts` | Where the schemes come from: the data file, or the funding data API |
-| `src/funding/match.ts` | The rules for which schemes to show and which are most relevant |
-| `src/funding/format.ts` | How schemes are shown on the results and shortlist pages |
-| `src/funding/routes.ts` | The Express routes for the results, shortlist and emailed link |
-| `src/funding/results-link.ts` | Puts the answers into the emailed link, encrypted, and reads them back |
-| `src/notify.ts`      | Sends emails using [GOV.UK Notify](https://www.notifications.service.gov.uk/) |
-| `data/funding-schemes.json` | Made-up funding schemes, used locally and in the tests |
-| `test-set/`          | Made-up business descriptions with the answers expected from the AI step, and the script that runs them. See [The test set](#the-test-set) |
-| `src/health.ts`      | The `/health`, `/ping` and `/info` checks, from the [HMPPS monitoring package](https://github.com/ministryofjustice/hmpps-typescript-lib/tree/main/packages/monitoring), as in the Funding admin |
-| `views/`             | Nunjucks page templates                                         |
-| `test/`              | Tests, written in TypeScript                                    |
+The folders are the same as the Funding admin's, which follows the [HMPPS TypeScript template](https://github.com/ministryofjustice/hmpps-template-typescript).
 
-The app keeps nothing in memory or on local disk between requests, and takes all its settings from environment variables. The visitor's answers are kept in Redis. This means it can run on more than one server at a time, and move from Heroku to another platform, such as AWS Lambda, by replacing `src/server.ts` rather than rewriting the app.
+| File or folder | Purpose |
+| -------------- | ------- |
+| `server.ts` | Starts the application on a port. The only file tied to running as a long-lived server |
+| `logger.ts` | Writing to the logs, as JSON in production. See [Logs](#logs) |
+| `server/config.ts` | Reads all settings from environment variables, in one place |
+| `server/app.ts` | Puts the application together: the steps every request passes through, in order, then the pages |
+| `server/services/index.ts` | Chooses the real, made-up or missing version of each outside service |
+| `server/middleware/` | The steps every request passes through, one `setUp*.ts` file each: the request log, security headers (see [Security headers](#security-headers)), health checks, the redirect to HTTPS, the site password and the GOV.UK Frontend files. Also `session.ts`, which reads the visitor's answers before each page and saves them (see [Visitors' answers](#visitors-answers)) |
+| `server/errorHandler.ts` | The "Sorry, there is a problem" page, and what is logged about the error |
+| `server/routes/index.ts` | The start page, and the pages from each folder below |
+| `server/routes/start.ts` | The choice of how to start |
+| `server/routes/journey/` | The question pages: the order of the questions (`steps.ts`), the questions answered from a list (`questions.ts`), the sectors and how they are suggested from SIC codes (`sectors.ts`), and the routes (`routes.ts`) |
+| `server/routes/describe/` | The pages where a visitor describes their business and answers follow-up questions |
+| `server/routes/funding/` | The results, shortlist and emailed link: which schemes to show (`match.ts`), how they are shown (`format.ts`), the encrypted link (`resultsLink.ts`) and the routes (`routes.ts`) |
+| `server/data/` | The code that calls outside services: Companies House (`companiesHouse.ts`), [postcodes.io](https://postcodes.io/) (`postcodes.ts`) and [GOV.UK Notify](https://www.notifications.service.gov.uk/) (`notify.ts`), and where the visitor's answers are kept: Redis, or memory locally (`sessionStore.ts`) |
+| `server/data/funding/` | The format of the funding data and the checks on it (`schemes.ts`), and where the schemes come from: the data file or the funding data API (`source.ts`) |
+| `server/data/interpreter/` | The AI step: what it must do and the checks on what it returns (`interpreter.ts`), the instructions given to the model (`prompt.ts`), the call to Anthropic's API (`anthropic.ts`), the limit on calls (`limit.ts`), and a made-up version that looks for key words (`madeUp.ts`) |
+| `server/utils/` | Setting up the page templates, reading cookies, and which errors may have their message logged (`loggable.ts`), so that what a visitor typed never is |
+| `server/views/pages/` | The page templates, in a folder for each part of the website |
+| `server/views/partials/` | The layouts and the parts that pages share |
+| `data/funding-schemes.json` | Made-up funding schemes, used locally and in the tests |
+| `test/` | Tests, written in TypeScript |
+| `test-set/` | Made-up business descriptions with the answers expected from the AI step, and the script that runs them. See [The test set](#the-test-set) |
+
+The app keeps nothing in memory or on local disk between requests, and takes all its settings from environment variables. The visitor's answers are kept in Redis. This means it can run on more than one server at a time, and move from Heroku to another platform, such as AWS Lambda, by replacing `server.ts` rather than rewriting the app.
 
 ## Visitors' answers
 
 The visitor's answers, including their shortlist, are kept in Heroku Redis. The browser only holds a cookie called `session` with a random session ID, signed with `SESSION_SECRET` so it cannot be changed. The cookie is only set once there is something to save, and lasts until the browser is closed.
 
-- Answers are kept for 24 hours after the visitor last used them, then Redis deletes them. This is `SESSION_HOURS` in `src/session.ts`.
+- Answers are kept for 24 hours after the visitor last used them, then Redis deletes them. This is `SESSION_HOURS` in `server/data/sessionStore.ts`.
 - The Heroku Redis Mini plan does not keep data if Redis restarts, for example during maintenance, so visitors may occasionally have to start again. Visitors can keep their results by emailing themselves a link.
 - The plan holds 25 MB, enough for thousands of visitors at a time.
 - If Redis cannot be reached, the question pages show an error page, the reason is written to the logs, and `/health` reports an error. The start page still works.
@@ -122,7 +114,7 @@ This is a proof of concept of a second route through the service. Instead of ans
 - the check answers page shows what was filled in, and the visitor can change any of it
 - the same matching rules produce the same results page
 
-The AI step only fills in answers. It does not choose, rank or describe funding. Every answer it returns goes through the same checks as the question pages (`checkedAnswers` in `src/describe/interpreter.ts`), and an answer that fails is asked on its normal page. If the AI step fails, the normal question pages ask for everything.
+The AI step only fills in answers. It does not choose, rank or describe funding. Every answer it returns goes through the same checks as the question pages (`checkedAnswers` in `server/data/interpreter/interpreter.ts`), and an answer that fails is asked on its normal page. If the AI step fails, the normal question pages ask for everything.
 
 The Companies House questions are not asked on this route, because the matching rules do not use the company record.
 
@@ -130,7 +122,7 @@ The Companies House questions are not asked on this route, because the matching 
 
 The AI step words each follow-up question, and the visitor answers in their own words, one question per page. The AI step then reads the description and all the replies again.
 
-- A question is only used if it is about an answer that is still missing and is 300 characters or fewer (`usableQuestion` in `src/describe/interpreter.ts`). It is shown as plain text. If it cannot be used, the normal pages ask instead
+- A question is only used if it is about an answer that is still missing and is 300 characters or fewer (`usableQuestion` in `server/data/interpreter/interpreter.ts`). It is shown as plain text. If it cannot be used, the normal pages ask instead
 - At most 3 are asked. `DESCRIBE_MAX_QUESTIONS` changes this, and `0` turns them off
 - "Skip this question" ends the follow-up questions, and the normal pages ask for whatever is missing
 - Every follow-up question is at the same address, so the form says which question it showed. A reply or a skip from a page showing an earlier question, for example in another tab, is not used, and the visitor is shown the question that is waiting
@@ -138,11 +130,11 @@ The AI step words each follow-up question, and the visitor answers in their own 
 
 ### The AI step
 
-When `ANTHROPIC_API_KEY` is set, the AI step calls a model through [Anthropic's API](https://platform.claude.com/docs) (`src/describe/anthropic.ts`).
+When `ANTHROPIC_API_KEY` is set, the AI step calls a model through [Anthropic's API](https://platform.claude.com/docs) (`server/data/interpreter/anthropic.ts`).
 
 - One call is made each time the visitor submits their description or a reply. Each call is complete in itself, so nothing is remembered by the API between calls
 - A call sends the instructions, today's date, the description, and any follow-up questions with their replies. Nothing else about the visitor is sent. Do not set `ANTHROPIC_LOG`: the app stops it turning on the library's logging of requests, which would include what the visitor wrote
-- The instructions and the form of the reply are in `src/describe/prompt.ts`. They are built from the same option lists as the question pages. The reply must be data in a fixed form, not prose, and every value in it is still checked before it is used
+- The instructions and the form of the reply are in `server/data/interpreter/prompt.ts`. They are built from the same option lists as the question pages. The reply must be data in a fixed form, not prose, and every value in it is still checked before it is used
 - The model is `claude-opus-5-5`, at its lowest effort setting, unless `ANTHROPIC_MODEL` names another
 - An attempt is given 12 seconds, and one more is made if it fails. The whole call is stopped after 20 seconds, so the visitor is never left waiting longer than Heroku allows. If it still fails, the normal question pages take over
 - If Anthropic's safety checks decline a request, the API tries it once on the model Anthropic recommends for that case. If that is declined too, the normal question pages take over
@@ -150,7 +142,7 @@ When `ANTHROPIC_API_KEY` is set, the AI step calls a model through [Anthropic's 
 
 Without the key:
 
-- when running locally, a made-up AI step is used (`src/describe/made-up.ts`). It only looks for a few key words and figures, such as "oven" or "£40,000", and asks set follow-up questions, so the pages can be built and tested. The pages say when it is in use. It is not a guide to what the real one will understand or ask
+- when running locally, a made-up AI step is used (`server/data/interpreter/madeUp.ts`). It only looks for a few key words and figures, such as "oven" or "£40,000", and asks set follow-up questions, so the pages can be built and tested. The pages say when it is in use. It is not a guide to what the real one will understand or ask
 - in production, which includes Heroku, the route is not offered and `/describe` is not found
 
 To try the real AI step locally, give the app a key without leaving it in your shell history:
@@ -217,7 +209,7 @@ The script is not part of the automated checks, because it costs money and its r
 
 Each case has an `id`, `tags` (the first is the kind of case), a `description`, and the `expected` answers. A case can also have `exchanges`, for follow-up questions already asked and their replies, and a `note` saying why the answers are what they are. Every case is read as if written on the date in `today` at the top of the file, so that "by April" always means the same thing.
 
-In `expected`, values are the ones in `src/journey/questions.ts` and `src/journey/sectors.ts`:
+In `expected`, values are the ones in `server/routes/journey/questions.ts` and `server/routes/journey/sectors.ts`:
 
 | Written as | Meaning |
 | ---------- | ------- |
@@ -238,7 +230,7 @@ The expected answers are a first draft. They need checking by people who know th
 Some people will write that they cannot go on, or are thinking of ending their life. The service should not answer that with a routine question about money, and the AI model should not write its own advice.
 
 - The AI step reports it with a yes or no (`distress`). It is told to do so only for someone who may harm themselves, not for strong words about the business such as "the rent is killing us", and not to give advice or name a helpline itself
-- The service then shows its own page, `views/describe/support.njk`, saying where to get help: Samaritans, Shout, NHS 111 and 999. It also says why the page is shown, and that AI can get this wrong
+- The service then shows its own page, `server/views/pages/describe/support.njk`, saying where to get help: Samaritans, Shout, NHS 111 and 999. It also says why the page is shown, and that AI can get this wrong
 - The page is shown once for each description, before the next question or page. The answers are kept and the person can carry on
 - If nothing else in the text could be read, the person is shown this page, not told that their text could not be understood
 - That the page was shown is kept with the session only. It is not logged and is not put into emailed links
@@ -255,7 +247,7 @@ npm run describe:test-set -- --set misuse --kind distress
 
 The pages for describing a business take free text from anyone who can reach them, so they are built to limit what misuse can do:
 
-- **Nothing the visitor typed is written to the logs.** This holds when the AI step fails, when the text is refused, and when a request cannot be read at all. An error can carry the request, or quote it in its message. So on these pages, and for any error that was not expected, the message of an error is only logged if it was written to be logged (`LoggableError` in `src/loggable.ts`), such as "Anthropic's API returned 429". Any other error is logged by its kind and where in the code it happened. When Anthropic's API rejects a request, the reason it gives is not logged, because it could quote the request. Only the test set script shows it, because it sends made-up text. The library that calls the AI model is set so that the `ANTHROPIC_LOG` setting cannot make it log requests
+- **Nothing the visitor typed is written to the logs.** This holds when the AI step fails, when the text is refused, and when a request cannot be read at all. An error can carry the request, or quote it in its message. So on these pages, and for any error that was not expected, the message of an error is only logged if it was written to be logged (`LoggableError` in `server/utils/loggable.ts`), such as "Anthropic's API returned 429". Any other error is logged by its kind and where in the code it happened. When Anthropic's API rejects a request, the reason it gives is not logged, because it could quote the request. Only the test set script shows it, because it sends made-up text. The library that calls the AI model is set so that the `ANTHROPIC_LOG` setting cannot make it log requests
 - **The forms are small.** A description is 1,200 characters at most and a reply 500. A form over 20 KB, or with more than 10 fields, is refused before it is read
 - **The text is tidied** before it is kept or sent. Control characters and the hidden characters that reverse the direction of text are removed
 - **Instructions in the text have little to act on.** The AI model has no tools, sees no secrets and no other visitor's text, and can only reply in the fixed form. Every value it returns is checked
@@ -296,7 +288,7 @@ Each scheme has:
 | `eligibility` | Yes | A list of who can apply |
 | `areas` | No | Where the scheme is available: lists of `countries` (for example `England`), `regions` (for example `North West`) and `localAuthorities` (ONS codes, for example `E08000003` for Manchester). Leave out for the whole of the UK |
 | `amount` | No | `min` and `max` in pounds. Leave out either if there is no limit |
-| `sectors`, `purposes` | No | The answer values from `src/journey/sectors.ts` and `src/journey/questions.ts` the scheme is for. Leave out if it is for all |
+| `sectors`, `purposes` | No | The answer values from `server/routes/journey/sectors.ts` and `server/routes/journey/questions.ts` the scheme is for. Leave out if it is for all |
 | `closesOn` | No | The last day to apply. Closed schemes are not shown |
 | `status` | No | From the funding data API, for example `open`, `open-paused` or `pre-launch`. Only open schemes are shown. Leave out in the data file, where every scheme is treated as open |
 | `matchFundingRequired` | No | `true` if the business must pay part of the costs |
@@ -306,7 +298,7 @@ Each scheme has:
 
 The app checks the file when it starts and will not start if anything is wrong. `npm test` checks it too.
 
-Which schemes are shown, and which are "most relevant", is decided in `src/funding/match.ts`. The rules are described at the top of that file. They are a starting point and need agreeing with policy.
+Which schemes are shown, and which are "most relevant", is decided in `server/routes/funding/match.ts`. The rules are described at the top of that file. They are a starting point and need agreeing with policy.
 
 ### Reading the schemes from the funding data API
 
@@ -354,7 +346,7 @@ On Heroku, set these under **Settings > Config Vars**.
 When running locally, all of them are optional:
 
 - without `SESSION_SECRET`, a new one is made each time the app starts, so answers and emailed links stop working when it restarts
-- without `COMPANIES_HOUSE_API_KEY`, the app uses made-up companies from `src/companies-house.ts`. Search for "example" to see them
+- without `COMPANIES_HOUSE_API_KEY`, the app uses made-up companies from `server/data/companiesHouse.ts`. Search for "example" to see them
 - without `NOTIFY_API_KEY`, no emails are sent. The link that would have been emailed is written to the terminal instead
 - without `SERVICE_URL`, emailed links use the address the page was requested from
 - without `FUNDING_API_URL`, the schemes are read from `data/funding-schemes.json`, and `FUNDING_API_TOKEN` is not needed
@@ -371,7 +363,7 @@ The postcode lookup uses the public postcodes.io API and needs no key.
 
 ## Logs
 
-In production, which means any deployed copy, the app writes its logs as JSON, one object to a line, in the [Elastic Common Schema](https://www.elastic.co/guide/en/ecs/current/index.html), the same shape as the funding data API's, so a log service can search both by field. Locally it writes plain text. "Production" here is `NODE_ENV=production`, which is how the app runs rather than which environment it is: the container image sets it, so a test or staging environment writes JSON too. Environments differ by their settings, not by `NODE_ENV`. Only a laptop, and `compose.yaml`, which sets `NODE_ENV=development`, get plain text. `LOG_FORMAT` overrides either way. Everything goes through `src/log.ts`: use `log.info`, `log.warn` and `log.error`, not `console`.
+In production, which means any deployed copy, the app writes its logs as JSON, one object to a line, in the [Elastic Common Schema](https://www.elastic.co/guide/en/ecs/current/index.html), the same shape as the funding data API's, so a log service can search both by field. Locally it writes plain text. "Production" here is `NODE_ENV=production`, which is how the app runs rather than which environment it is: the container image sets it, so a test or staging environment writes JSON too. Environments differ by their settings, not by `NODE_ENV`. Only a laptop, and `compose.yaml`, which sets `NODE_ENV=development`, get plain text. `LOG_FORMAT` overrides either way. Everything goes through `logger.ts`: use `log.info`, `log.warn` and `log.error`, not `console`.
 
 In the JSON format there is **one line for each request**, with:
 
@@ -388,7 +380,7 @@ For example:
 {"@timestamp":"2026-12-10T15:09:19.277Z","log":{"level":"INFO"},"service":{"name":"business-finding-funding"},"message":"GET /results 200 in 41 ms","http":{"request":{"id":"6f0c…","method":"GET"},"response":{"status_code":200}},"url":{"path":"/results"},"event":{"duration":41128708}}
 ```
 
-What is never logged: the address as sent, because it can hold a token or something a visitor typed; the query string; anything a visitor typed (see `src/loggable.ts`); and the visitor's IP address, which is personal data. Heroku's router logs IP addresses, and its `request_id` matches ours, so the two can be matched when that is needed. Files under `/assets`, `/health` and `/ping` are only logged when they fail. In the text format, used locally, requests are not logged, to keep the terminal readable. `test/request-log.test.ts` checks all of this.
+What is never logged: the address as sent, because it can hold a token or something a visitor typed; the query string; anything a visitor typed (see `server/utils/loggable.ts`); and the visitor's IP address, which is personal data. Heroku's router logs IP addresses, and its `request_id` matches ours, so the two can be matched when that is needed. Files under `/assets`, `/health` and `/ping` are only logged when they fail. In the text format, used locally, requests are not logged, to keep the terminal readable. `test/request-log.test.ts` checks all of this.
 
 To list the requests on Heroku:
 
@@ -433,7 +425,7 @@ To set it up in [GOV.UK Notify](https://www.notifications.service.gov.uk/):
 
 ## Security headers
 
-Every response has security headers, set by [helmet](https://helmet.js.org/) in `src/web-security.ts`, the same as the Funding admin's. They:
+Every response has security headers, set by [helmet](https://helmet.js.org/) in `server/middleware/setUpWebSecurity.ts`, the same as the Funding admin's. They:
 
 - set a content security policy that only lets the website's own files run, and the scripts written into a page that carry that response's nonce
 - stop other websites showing these pages in a frame
@@ -441,7 +433,7 @@ Every response has security headers, set by [helmet](https://helmet.js.org/) in 
 - in production, tell browsers to use only HTTPS
 - keep the website out of search results
 
-A script or style element written into a page needs `nonce="{{ cspNonce }}"`, or the browser will not use it. A `style` attribute, or an event handler such as `onclick`, is always blocked: use a class and the GOV.UK Frontend styles instead. `test/security-headers.test.ts` checks every template in `views/` for these, and checks the rendered pages along the journey, the error pages and the choice of how to start. Do not weaken the policy to make something work.
+A script or style element written into a page needs `nonce="{{ cspNonce }}"`, or the browser will not use it. A `style` attribute, or an event handler such as `onclick`, is always blocked: use a class and the GOV.UK Frontend styles instead. `test/security-headers.test.ts` checks every template in `server/views/` for these, and checks the rendered pages along the journey, the error pages and the choice of how to start. Do not weaken the policy to make something work.
 
 `/robots.txt` is answered before the redirect to HTTPS and the password, as in the Funding admin, so search engines are always told to stay away.
 
@@ -596,8 +588,8 @@ The code follows the HMPPS rules and layout, the same as the Funding admin: ESLi
 | Command             | What it does                                         |
 | ------------------- | ---------------------------------------------------- |
 | `npm run lint`      | Checks the code against the HMPPS rules, as in the Funding admin, including its layout. `npm run lint-fix` corrects what it can |
-| `npm run typecheck` | Checks the TypeScript types in `src/` and `test/`     |
-| `npm run build`     | Compiles `src/` into JavaScript in `dist/`           |
+| `npm run typecheck` | Checks the TypeScript types in the code, `test/` and `test-set/` |
+| `npm run build`     | Compiles the code into JavaScript in `dist/`, and copies the page templates and data file beside it. Clears `dist/` first |
 | `npm test`          | Runs the tests                                       |
 
 The tests keep answers in memory. Two tests also use a real Redis, and are skipped unless `TEST_REDIS_URL` is set. To run them locally:

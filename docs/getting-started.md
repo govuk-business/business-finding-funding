@@ -128,12 +128,13 @@ Read these, in this order.
 | File | What to notice |
 | ---- | -------------- |
 | `package.json` | The commands under `scripts`, and the seven libraries the website runs on |
-| `src/server.ts` | Where it starts: read the settings, build the app, listen, and stop cleanly when asked |
-| `src/config.ts` | Every setting, read in one place |
-| `src/app.ts` | Which version of each outside service is used, and the order a request passes through |
-| `src/journey/steps.ts` | The order of the questions, and the rule for which page comes next |
-| `src/journey/routes.ts` | The pattern every question page follows. Start with `/business-name` |
-| `views/journey/business-name.njk` | The page for that route. It is built from GOV.UK Frontend components |
+| `server.ts` | Where it starts: read the settings, build the app, listen, and stop cleanly when asked |
+| `server/config.ts` | Every setting, read in one place |
+| `server/services/index.ts` | Which version of each outside service is used |
+| `server/app.ts` | The order a request passes through. Each step is a `setUp*.ts` file in `server/middleware` |
+| `server/routes/journey/steps.ts` | The order of the questions, and the rule for which page comes next |
+| `server/routes/journey/routes.ts` | The pattern every question page follows. Start with `/business-name` |
+| `server/views/pages/journey/businessName.njk` | The page for that route. It is built from GOV.UK Frontend components |
 | `test/journey.test.ts` | How a test starts the real website and uses it as a browser would |
 
 [Overview](overview.md) explains how they fit together.
@@ -142,7 +143,7 @@ Read these, in this order.
 
 A good first change is one you can see. Try this, and then throw it away:
 
-1. With `npm run dev` running, open `src/journey/routes.ts` and find `Enter your company name`.
+1. With `npm run dev` running, open `server/routes/journey/routes.ts` and find `Enter your company name`.
 2. Change the wording and save. The website restarts.
 3. Go to http://localhost:3000/business-name and choose **Search** with nothing typed in. Your wording is shown.
 4. Run `npm test`. One test fails, because the wording of each error message is checked.

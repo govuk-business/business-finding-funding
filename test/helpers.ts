@@ -1,12 +1,13 @@
 import assert from 'node:assert/strict'
 import type { AddressInfo } from 'node:net'
-import { createApp, type Services } from '../src/app'
-import { FakeCompaniesHouse } from '../src/companies-house'
-import type { Config } from '../src/config'
-import { fileFunding } from '../src/funding/source'
-import { FakeNotify } from '../src/notify'
-import { FakePostcodes } from '../src/postcodes'
-import { MemoryStore } from '../src/session'
+import createApp from '../server/app'
+import type { Services } from '../server/services'
+import { FakeCompaniesHouse } from '../server/data/companiesHouse'
+import type { Config } from '../server/config'
+import { fileFunding } from '../server/data/funding/source'
+import { FakeNotify } from '../server/data/notify'
+import { FakePostcodes } from '../server/data/postcodes'
+import { MemoryStore } from '../server/data/sessionStore'
 
 export interface TestServer {
   baseUrl: string

@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import type { Company } from '../src/companies-house'
-import type { Answers } from '../src/journey/answers'
-import { QUESTIONS, validate } from '../src/journey/questions'
-import { sectorsForSicCodes } from '../src/journey/sectors'
-import { canVisit, nextPath, previousPath, tidy } from '../src/journey/steps'
-import type { Area } from '../src/postcodes'
+import type { Company } from '../server/data/companiesHouse'
+import type { Answers } from '../server/routes/journey/answers'
+import { QUESTIONS, validate } from '../server/routes/journey/questions'
+import { sectorsForSicCodes } from '../server/routes/journey/sectors'
+import { canVisit, nextPath, previousPath, tidy } from '../server/routes/journey/steps'
+import type { Area } from '../server/data/postcodes'
 
 const MANCHESTER: Area = {
   postcode: 'M60 2LA',

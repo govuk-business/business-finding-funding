@@ -1,5 +1,5 @@
-import type { Call } from '../src/describe/anthropic'
-import { normalisePostcode } from '../src/postcodes'
+import type { Call } from '../server/data/interpreter/anthropic'
+import { normalisePostcode } from '../server/data/postcodes'
 import { LIST_ANSWERS, ONE_ANSWERS, type Case, type Expected, type ExpectedList, type ExpectedOne } from './cases'
 
 // Compares what the AI step filled in with what a case expects, one answer

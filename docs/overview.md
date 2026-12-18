@@ -39,10 +39,10 @@ There are seven libraries the website runs on: Express, Nunjucks, GOV.UK Fronten
 
 ## How it starts
 
-`src/server.ts` is the whole of it:
+`server.ts` is the whole of it:
 
-1. `loadConfig()` in `src/config.ts` reads every setting from environment variables.
-2. `createServices(config)` in `src/app.ts` decides which version of each outside service to use: the real one, a made-up one, or one that fails with a clear message.
+1. `loadConfig()` in `server/config.ts` reads every setting from environment variables.
+2. `createServices(config)` in `server/services/index.ts` decides which version of each outside service to use: the real one, a made-up one, or one that fails with a clear message.
 3. `createApp(config, services)` builds the Express application: the order a request passes through, and the routes.
 4. It listens on a port.
 
@@ -50,23 +50,24 @@ A test does steps 2 to 4 itself, with made-up services. That is why `createApp` 
 
 ## How a request passes through
 
-Every request goes through the same steps, in the order they are written in `createApp`.
+Every request goes through the same steps, in the order they are written in `createApp` in `server/app.ts`. Each step has its own `setUp*.ts` file in `server/middleware`, as in the Funding admin.
 
 | Order | Step | Where |
 | ----- | ---- | ----- |
-| 1 | Add the security headers, and the header that keeps the site out of search results. Answer `/robots.txt`, before the HTTPS redirect and the password, so search engines are always told to stay away | `src/web-security.ts` |
-| 2 | `/health`, `/ping` and `/info`, before the HTTPS redirect and the password, because Kubernetes checks them over plain HTTP | `src/health.ts` |
-| 3 | In production, send plain HTTP to HTTPS | `src/app.ts` |
-| 4 | Ask for the shared password, unless the path is an open one | `src/password.ts` |
-| 5 | Serve GOV.UK Frontend's styles, scripts, fonts and images from `/assets` | `src/app.ts` |
-| 6 | The start page | `src/app.ts` |
-| 7 | The question pages | `src/journey/routes.ts` |
-| 8 | The pages for describing a business, if the AI step is available | `src/describe/routes.ts` |
-| 9 | Results, shortlist and the emailed link | `src/funding/routes.ts` |
-| 10 | Anything not matched: the "Page not found" page | `src/app.ts` |
-| 11 | Any error: the "Sorry, there is a problem" page | `src/app.ts` |
+| 1 | Write one line to the request log when the response is finished | `server/middleware/setUpRequestLog.ts` |
+| 2 | Add the security headers, and the header that keeps the site out of search results. Answer `/robots.txt`, before the HTTPS redirect and the password, so search engines are always told to stay away | `server/middleware/setUpWebSecurity.ts` |
+| 3 | `/health`, `/ping` and `/info`, before the HTTPS redirect and the password, because Kubernetes checks them over plain HTTP | `server/middleware/setUpHealthChecks.ts` |
+| 4 | In production, send plain HTTP to HTTPS | `server/middleware/setUpHttpsRedirect.ts` |
+| 5 | Ask for the shared password, unless the path is an open one | `server/middleware/setUpSitePassword.ts` |
+| 6 | Serve GOV.UK Frontend's styles, scripts, fonts and images from `/assets` | `server/middleware/setUpStaticResources.ts` |
+| 7 | The start page | `server/routes/index.ts` |
+| 8 | The question pages | `server/routes/journey/routes.ts` |
+| 9 | The pages for describing a business, if the AI step is available | `server/routes/describe/routes.ts` |
+| 10 | Results, shortlist and the emailed link | `server/routes/funding/routes.ts` |
+| 11 | Anything not matched: the "Page not found" page | `server/app.ts` |
+| 12 | Any error: the "Sorry, there is a problem" page | `server/errorHandler.ts` |
 
-Steps 7 to 9 each load the visitor's answers before their own pages, and only for their own pages. That is why the start page and `/health` work without Redis.
+Steps 8 to 10 each load the visitor's answers before their own pages, and only for their own pages. That is why the start page and `/health` work without Redis.
 
 A form page works the same way every time:
 
@@ -109,13 +110,13 @@ flowchart TD
     results --> email[Email a link to the results]
 ```
 
-When `START_CHOICE` is `true`, "Start now" leads to a page that asks "How do you want to tell us about your business?", and the start page no longer has the link to the description route. The two routes are then equal choices. Each choice is written to the log as `How to start: questions` or `How to start: describe`, so they can be counted. The page is in `src/start.ts`, with the `/start` routes.
+When `START_CHOICE` is `true`, "Start now" leads to a page that asks "How do you want to tell us about your business?", and the start page no longer has the link to the description route. The two routes are then equal choices. Each choice is written to the log as `How to start: questions` or `How to start: describe`, so they can be counted. The page is in `server/routes/start.ts`, with the `/start` routes.
 
 Some questions only apply to some businesses. A business that wants funding for premises is asked where they are, and one that cannot match funding is asked about equity.
 
 ### One rule decides the next page
 
-The order of the pages is a list, `STEPS`, in `src/journey/steps.ts`. Each step says when it applies and whether it has been answered.
+The order of the pages is a list, `STEPS`, in `server/routes/journey/steps.ts`. Each step says when it applies and whether it has been answered.
 
 **The next page is always the first step that applies and has not been answered.** If there is none, it is the check answers page.
 
@@ -126,11 +127,11 @@ Everything else follows from that rule:
 - A page cannot be visited until every earlier question that applies has been answered. Typing its address redirects to the next page.
 - An answer to a question that no longer applies is deleted when the answers are saved.
 
-The seven questions answered by choosing from a list share one template and one route. Each is an entry in `QUESTIONS` in `src/journey/questions.ts`, with its wording, options and error messages. To add one, add an entry there and a step in `STEPS`.
+The seven questions answered by choosing from a list share one template and one route. Each is an entry in `QUESTIONS` in `server/routes/journey/questions.ts`, with its wording, options and error messages. To add one, add an entry there and a step in `STEPS`.
 
 ## Answers
 
-Everything a visitor has told us is one object, `Answers`, defined in `src/journey/answers.ts`. A route reads it as `req.session.answers` and saves a new one with `req.session.save(...)`.
+Everything a visitor has told us is one object, `Answers`, defined in `server/routes/journey/answers.ts`. A route reads it as `req.session.answers` and saves a new one with `req.session.save(...)`.
 
 - **In the browser** there is one cookie, holding a random identifier and a signature. It holds no answers.
 - **In Redis** the answers are kept under that identifier for 24 hours from the last time they were read.
@@ -144,18 +145,18 @@ The emailed link is different. It carries the answers inside the link itself, en
 
 ## Where the schemes come from
 
-`src/funding/source.ts` has two sources behind one interface:
+`server/data/funding/source.ts` has two sources behind one interface:
 
 - **A file**, `data/funding-schemes.json`, with 11 made-up schemes. Used when `FUNDING_API_URL` is not set, and in the tests.
 - **The funding data API**, when `FUNDING_API_URL` is set. The website sends `FUNDING_API_TOKEN` with each request.
 
-Whichever it is, the schemes are checked by the same code, `checkFunding` in `src/funding/schemes.ts`, before they are used.
+Whichever it is, the schemes are checked by the same code, `checkFunding` in `server/data/funding/schemes.ts`, before they are used.
 
 The website keeps a copy of the schemes from the API for 5 minutes. If the API cannot be read after that, it carries on with the copy it has and writes a warning to the log. If it has no copy, the results page fails. The API is first called when someone reaches the results page, not when the website starts.
 
 ### Which schemes are shown
 
-The rules are in `src/funding/match.ts`, and nowhere else.
+The rules are in `server/routes/funding/match.ts`, and nowhere else.
 
 A scheme is **shown** if all of these are true:
 
@@ -173,7 +174,7 @@ Local schemes come first, then regional, then national.
 
 ## Outside services
 
-Each has an interface, and three versions behind it. `createServices` in `src/app.ts` chooses between them.
+Each has an interface, and three versions behind it. `createServices` in `server/services/index.ts` chooses between them.
 
 | Service | Used for | Setting | On a laptop without it | In production without it |
 | ------- | -------- | ------- | ---------------------- | ------------------------ |
@@ -192,7 +193,7 @@ No test calls a real outside service.
 
 The second way in lets a business write a few sentences in place of answering each question. An AI model reads them and fills in the answers it can. It may ask up to three follow-up questions.
 
-The model only fills in answers. It does not choose schemes: the same rules in `src/funding/match.ts` do that, from the same answers.
+The model only fills in answers. It does not choose schemes: the same rules in `server/routes/funding/match.ts` do that, from the same answers.
 
 - **What it returns is checked** by the same code that checks the question pages, so it cannot give an answer a person could not.
 - **If it fails**, or is switched off, the business is taken to the ordinary questions. Nothing is lost.
@@ -219,9 +220,9 @@ The [README](../README.md#deploy-to-heroku) has the detail.
 ## Rules to keep to
 
 - **Keep rules out of routes.** A route reads the request, calls a function and renders a page. The rules for the journey and for matching are in their own files, where they can be tested and moved.
-- **Never log what a visitor typed.** An error's message can quote it. Only an error written to be logged, a `LoggableError`, has its message written. See `src/loggable.ts`. Write to the logs with `log` from `src/log.ts`, not `console`, so every line carries the request's identifier and is JSON in production. Never log an address as sent, a query string or an IP address.
+- **Never log what a visitor typed.** An error's message can quote it. Only an error written to be logged, a `LoggableError`, has its message written. See `server/utils/loggable.ts`. Write to the logs with `log` from `logger.ts`, not `console`, so every line carries the request's identifier and is JSON in production. Never log an address as sent, a query string or an IP address.
 - **Do not let the browser keep answers.** Any route that uses the session is sent with `Cache-Control: no-store`, and its page asks the service again if the browser shows its own copy on Back. A box where a visitor types freely, and the company name box on the first question, have `autocomplete: "off"`, so the browser does not put the text back. Put a new page that shows answers behind the session, and it gets the first two.
-- **Read settings in one place**, `src/config.ts`.
+- **Read settings in one place**, `server/config.ts`.
 - **Give every outside service an interface**, with a real version, a made-up one, and one that fails clearly.
 - **Give every script written into a page the nonce**: `<script nonce="{{ cspNonce }}">`. The content security policy blocks any script without it, and any `style` attribute or event handler such as `onclick`. See "Security headers" in the README.
 - **Use GOV.UK Frontend components** for pages, and follow the [GOV.UK Design System](https://design-system.service.gov.uk/) patterns: an error summary on every form, and "Error:" at the start of the page title when there is one.

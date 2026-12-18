@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
 import { after, before, test } from 'node:test'
-import MadeUpInterpreter from '../src/describe/made-up'
+import MadeUpInterpreter from '../server/data/interpreter/madeUp'
 import { answerEverything, Browser, startServer, type TestServer } from './helpers'
 
 let server: TestServer
@@ -48,9 +48,9 @@ async function assertOnlyAllowedScripts(res: Response, page: string): Promise<vo
   assert.doesNotMatch(body, EVENT_HANDLER, `${page} has an event handler attribute`)
 }
 
-// Every template in views/, including those for error pages and pages the
+// Every template in server/views/, including those for error pages and pages the
 // tests do not reach, so a new one cannot add something the policy blocks.
-function templates(dir = path.join(__dirname, '..', 'views')): string[] {
+function templates(dir = path.join(__dirname, '..', 'server', 'views')): string[] {
   return fs.readdirSync(dir, { withFileTypes: true }).flatMap(entry => {
     const file = path.join(dir, entry.name)
     if (entry.isDirectory()) return templates(file)
@@ -138,7 +138,7 @@ test('every script on the pages has the nonce, and nothing else would be blocked
 
 test('every template gives its scripts and style elements the nonce, and has nothing else the policy blocks', () => {
   const files = templates()
-  assert.ok(files.length > 20, 'expected the templates in views/')
+  assert.ok(files.length > 20, 'expected the templates in server/views/')
 
   for (const file of files) {
     const name = path.relative(path.join(__dirname, '..'), file)

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { loadConfig } from '../src/config'
+import { loadConfig } from '../server/config'
 
 test('config uses defaults when nothing is set', () => {
   assert.deepEqual(loadConfig({}), {

@@ -1,0 +1,23 @@
+{% extends "partials/journeyLayout.njk" %}
+
+
+{% set title = "Your shortlist" %}
+{% set returnTo = "/shortlist" %}
+
+{% block page %}
+  <h1 class="govuk-heading-l">{{ title }}</h1>
+
+  {% include "partials/exampleWarning.njk" %}
+
+  {% for group in groups %}
+    <h2 class="govuk-heading-l govuk-!-margin-top-6">{{ group.heading }}</h2>
+    {% for card in group.cards %}
+      {% include "partials/fundingCard.njk" %}
+    {% endfor %}
+  {% else %}
+    <p class="govuk-body">You have not added anything to your shortlist yet.</p>
+  {% endfor %}
+
+  <p class="govuk-body"><a class="govuk-link" href="/results">Back to your funding results</a></p>
+  <p class="govuk-body"><a class="govuk-link" href="/save-results">Email me a link to my results and shortlist</a></p>
+{% endblock %}

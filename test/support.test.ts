@@ -1,16 +1,16 @@
 import assert from 'node:assert/strict'
 import { after, before, test } from 'node:test'
-import { AnthropicInterpreter, type MessagesClient } from '../src/describe/anthropic'
+import { AnthropicInterpreter, type MessagesClient } from '../server/data/interpreter/anthropic'
 import {
   checkedInterpretation,
   type Conversation,
   type Interpretation,
   type Interpreter,
-} from '../src/describe/interpreter'
-import MadeUpInterpreter from '../src/describe/made-up'
-import { INSTRUCTIONS, REPLY_FORMAT } from '../src/describe/prompt'
-import { decryptAnswers } from '../src/funding/results-link'
-import { FakeNotify } from '../src/notify'
+} from '../server/data/interpreter/interpreter'
+import MadeUpInterpreter from '../server/data/interpreter/madeUp'
+import { INSTRUCTIONS, REPLY_FORMAT } from '../server/data/interpreter/prompt'
+import { decryptAnswers } from '../server/routes/funding/resultsLink'
+import { FakeNotify } from '../server/data/notify'
 import { Browser, startServer, submitReply, type TestServer } from './helpers'
 
 // The page saying where to get help, shown when the AI step reports that

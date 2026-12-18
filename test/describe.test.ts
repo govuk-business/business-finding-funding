@@ -9,14 +9,14 @@ import {
   type Interpreter,
   type NextQuestion,
   type Reading,
-} from '../src/describe/interpreter'
-import MadeUpInterpreter from '../src/describe/made-up'
-import { decryptAnswers } from '../src/funding/results-link'
-import type { Answers } from '../src/journey/answers'
-import { canVisit, nextPath, previousPath, tidy } from '../src/journey/steps'
-import { LoggableError } from '../src/loggable'
-import { FakeNotify } from '../src/notify'
-import type { Area } from '../src/postcodes'
+} from '../server/data/interpreter/interpreter'
+import MadeUpInterpreter from '../server/data/interpreter/madeUp'
+import { decryptAnswers } from '../server/routes/funding/resultsLink'
+import type { Answers } from '../server/routes/journey/answers'
+import { canVisit, nextPath, previousPath, tidy } from '../server/routes/journey/steps'
+import { LoggableError } from '../server/utils/loggable'
+import { FakeNotify } from '../server/data/notify'
+import type { Area } from '../server/data/postcodes'
 import { Browser, startServer, submitReply, type TestServer } from './helpers'
 
 const MANCHESTER: Area = {

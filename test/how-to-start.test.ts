@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { after, before, test } from 'node:test'
-import type { Interpreter } from '../src/describe/interpreter'
+import type { Interpreter } from '../server/data/interpreter/interpreter'
 import { Browser, startServer, type TestServer } from './helpers'
 
 // With START_CHOICE turned on, "Start now" asks the visitor how they want to

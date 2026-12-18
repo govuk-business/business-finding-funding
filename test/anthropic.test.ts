@@ -1,20 +1,20 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import Anthropic from '@anthropic-ai/sdk'
-import { createServices } from '../src/app'
-import { AnthropicInterpreter, DEFAULT_MODEL, type MessagesClient } from '../src/describe/anthropic'
+import { createServices } from '../server/services'
+import { AnthropicInterpreter, DEFAULT_MODEL, type MessagesClient } from '../server/data/interpreter/anthropic'
 import {
   checkedAnswers,
   checkedInterpretation,
   type Conversation,
   type Interpretation,
-} from '../src/describe/interpreter'
-import MadeUpInterpreter from '../src/describe/made-up'
-import { LoggableError } from '../src/loggable'
-import { conversationText, INSTRUCTIONS, REPLY_FORMAT } from '../src/describe/prompt'
-import { AMOUNTS, PURPOSES, TIMEFRAMES } from '../src/journey/questions'
-import { SECTORS } from '../src/journey/sectors'
-import { FakePostcodes } from '../src/postcodes'
+} from '../server/data/interpreter/interpreter'
+import MadeUpInterpreter from '../server/data/interpreter/madeUp'
+import { LoggableError } from '../server/utils/loggable'
+import { conversationText, INSTRUCTIONS, REPLY_FORMAT } from '../server/data/interpreter/prompt'
+import { AMOUNTS, PURPOSES, TIMEFRAMES } from '../server/routes/journey/questions'
+import { SECTORS } from '../server/routes/journey/sectors'
+import { FakePostcodes } from '../server/data/postcodes'
 import { Browser, startServer } from './helpers'
 
 type Params = Parameters<MessagesClient['beta']['messages']['create']>[0]
