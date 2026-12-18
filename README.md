@@ -8,7 +8,7 @@ It asks about the visitor's company, using Companies House, the local authority 
 
 A second route is being tried, where the visitor describes their business in their own words and an AI step fills in the answers. It is only offered when `ANTHROPIC_API_KEY` is set, or when running locally. See [Describing your business in your own words](#describing-your-business-in-your-own-words).
 
-On Heroku it reads the funding schemes from the [funding data API](https://github.com/govuk-business/business-finding-funding-api), which publishes the schemes in TPX's One Platform schema workbook. Locally, and in the tests, it uses made-up schemes from its own data file. See [Funding data](#funding-data) and [Reading the schemes from the funding data API](#reading-the-schemes-from-the-funding-data-api).
+On Heroku it reads the funding schemes from the [funding data API](https://github.com/govuk-business/bus-finding-funding-api), which publishes the schemes from TPX's One Platform schema workbook. Staff load the workbook through the [Funding admin](https://github.com/govuk-business/bus-finding-funding-admin). Locally, and in the tests, it uses made-up schemes from its own data file. See [Funding data](#funding-data) and [Reading the schemes from the funding data API](#reading-the-schemes-from-the-funding-data-api).
 
 ## Documentation
 
@@ -310,20 +310,22 @@ Which schemes are shown, and which are "most relevant", is decided in `src/fundi
 
 ### Reading the schemes from the funding data API
 
-When `FUNDING_API_URL` is set, the schemes are read from the [funding data API](https://github.com/govuk-business/business-finding-funding-api) instead of `data/funding-schemes.json`.
+When `FUNDING_API_URL` is set, the schemes are read from the [funding data API](https://github.com/govuk-business/bus-finding-funding-api) instead of `data/funding-schemes.json`.
 
 - The API needs a token before it will send the schemes. Set `FUNDING_API_TOKEN` to the token the API has been given for Find funding. It is sent in the `Authorization` header and is never written to the logs. See "Tokens" in the API's README, which also explains how to replace a token.
 - They are checked in the same way as the data file.
 - They are kept for 5 minutes before the API is asked again.
 - If the API cannot be reached, refuses the token, or sends schemes with problems, the last copy is used and a warning is written to the logs, so a short outage does not stop people seeing their results. If there is no earlier copy, the results page shows an error and the reason is written to the logs.
 
-To run both locally, start the API in its own folder with `npm run dev`, then run this in this folder:
+To run both locally, follow the API's getting started guide until it is running on port 8080. Then, with the two repositories side by side, run this in this folder:
 
 ```sh
-FUNDING_API_URL=http://localhost:3001 npm run dev
+export FUNDING_API_URL=http://localhost:8080
+export FUNDING_API_TOKEN="$(cd ../bus-finding-funding-api && scripts/issue-token.sh --client find-funding --days 1)"
+npm run dev
 ```
 
-Run locally like this, the API needs no token. To try the token, start the API with `API_TOKENS` set to a made-up value and add `FUNDING_API_TOKEN`, set to the same value, to the command above.
+The API always needs a token, on a laptop too. This one lasts a day. The API's database starts with no schemes: see "Funding data" in the API's README for how to load some.
 
 The API can also be run in Docker while Find funding is run with npm. See [With the real AI step and the real funding schemes](#with-the-real-ai-step-and-the-real-funding-schemes).
 
@@ -338,8 +340,8 @@ The API can also be run in Docker while Find funding is run with npm. See [With 
 | `NOTIFY_API_KEY`          | A GOV.UK Notify API key, for emailing links to the results |
 | `NOTIFY_RESULTS_TEMPLATE_ID` | The ID of the Notify email template for the link. See [Emailing a link to the results](#emailing-a-link-to-the-results) |
 | `SERVICE_URL`             | The address of the site, for example `https://govuk-business-finding-funding-906e3c5bb434.herokuapp.com`, used in emailed links. Needed in production |
-| `FUNDING_API_URL`         | The address of the funding data API, for example `http://localhost:3001`. Leave out to read the schemes from `data/funding-schemes.json` |
-| `FUNDING_API_TOKEN`       | The token the funding data API needs before it will send the schemes. Needed on Heroku. Keep it only in the config var, never in the repository |
+| `FUNDING_API_URL`         | The address of the funding data API, for example `http://localhost:8080`. Leave out to read the schemes from `data/funding-schemes.json` |
+| `FUNDING_API_TOKEN`       | The token the funding data API needs before it will send the schemes. Needed whenever `FUNDING_API_URL` is set, on a laptop too. Keep it only in the config var, never in the repository |
 | `ANTHROPIC_API_KEY`       | A key for [Anthropic's API](https://platform.claude.com/docs), for the AI step that reads a visitor's description of their business. Use a key made only for this app, in a workspace with a spending limit. See [The AI step](#the-ai-step) |
 | `ANTHROPIC_MODEL`         | The model the AI step calls. Leave out for `claude-opus-5-5` |
 | `DESCRIBE_MAX_QUESTIONS`  | The most follow-up questions the AI step may ask a visitor who describes their business in their own words. Leave out for 3. `0` turns them off |
@@ -355,8 +357,7 @@ When running locally, all of them are optional:
 - without `COMPANIES_HOUSE_API_KEY`, the app uses made-up companies from `src/companies-house.ts`. Search for "example" to see them
 - without `NOTIFY_API_KEY`, no emails are sent. The link that would have been emailed is written to the terminal instead
 - without `SERVICE_URL`, emailed links use the address the page was requested from
-- without `FUNDING_API_URL`, the schemes are read from `data/funding-schemes.json`
-- without `FUNDING_API_TOKEN`, no token is sent, which works with an API running locally
+- without `FUNDING_API_URL`, the schemes are read from `data/funding-schemes.json`, and `FUNDING_API_TOKEN` is not needed
 - without `REDIS_URL`, answers are kept in the app's memory and lost when it restarts
 - without `ANTHROPIC_API_KEY`, the route for describing a business in your own words uses a made-up AI step. See [The AI step](#the-ai-step)
 
@@ -480,32 +481,38 @@ npm start
 
 ### With the real AI step and the real funding schemes
 
-This is the set-up for a demonstration: Find funding run with npm, reading a visitor's description with the real AI model, and showing real schemes from the [funding data API](https://github.com/govuk-business/business-finding-funding-api) running in Docker. It needs Docker, the API's repository checked out, and a key for Anthropic's API.
+This is the set-up for a demonstration: Find funding run with npm, reading a visitor's description with the real AI model, and showing real schemes from the [funding data API](https://github.com/govuk-business/bus-finding-funding-api) running in Docker. It needs Docker, the API's repository checked out next to this one, a copy of TPX's One Platform schema workbook, and a key for Anthropic's API.
 
 1. Start the funding data API. In the API's folder:
 
    ```sh
+   scripts/create-key.sh
+   export TOKEN_PUBLIC_KEY="$(cat local/token-public.pem)"
+   export TOKEN_WRITE_KEYS="$(scripts/public-keys.sh fingerprint local/token-public.pem)"
    docker compose --profile app up --build -d --wait
    ```
 
-   This starts its database, sets up the tables and loads the schemes, then starts the API at http://localhost:3001. It carries on running in the background after the command finishes. To check it, go to http://localhost:3001/docs, or run:
+   `scripts/create-key.sh` is needed only the first time. This starts the API's database, sets up the tables, then starts the API at http://localhost:8080. It carries on running in the background after the command finishes. To check it:
 
    ```sh
-   curl http://localhost:3001/health
+   curl http://localhost:8080/health
    ```
 
-2. Start Find funding. In this folder, in a new terminal window:
+2. Load the schemes. The database starts with none. Upload the workbook through the [Funding admin](https://github.com/govuk-business/bus-finding-funding-admin), run on your laptop on port 3001 so that it does not clash with Find funding. In the Funding admin's `.env` file, set `FUNDING_API_URL=http://localhost:8080`, and `FUNDING_API_TOKEN` to a token that can change schemes, from `scripts/issue-token.sh --client funding-admin --role FUNDING_DATA__RW --days 1` in the API's folder. Then run `PORT=3001 npm run start:dev` in the Funding admin's folder, sign in as `change@example.com` with the code shown in its terminal, and upload the workbook at http://localhost:3001/workbook. The workbook is not kept in any repository, because it holds the names of the people who checked each scheme. Ask the team for a copy, and delete it when you have finished. The database keeps the schemes when the API is stopped.
+
+3. Start Find funding. In this folder, in a new terminal window:
 
    ```sh
    read -s ANTHROPIC_API_KEY && export ANTHROPIC_API_KEY
-   export FUNDING_API_URL=http://localhost:3001
+   export FUNDING_API_URL=http://localhost:8080
+   export FUNDING_API_TOKEN="$(cd ../bus-finding-funding-api && scripts/issue-token.sh --client find-funding --days 1)"
    npm run build
    npm start
    ```
 
-   Paste the key after the first line and press Enter. Nothing is shown as you paste, and the key is not left in your shell history. It lasts until you close that terminal window. Do not put it in a file in this repository.
+   Paste the key after the first line and press Enter. Nothing is shown as you paste, and the key is not left in your shell history. It lasts until you close that terminal window. Do not put it in a file in this repository. The token for the API lasts a day.
 
-3. Go to http://localhost:3000 and choose "describe your business in your own words".
+4. Go to http://localhost:3000 and choose "describe your business in your own words".
 
 What to expect:
 
@@ -513,7 +520,7 @@ What to expect:
 - the results are real schemes, so the warning about made-up schemes is not shown
 - most of the real schemes are for the North East, Yorkshire and the Midlands, or the whole UK. Use a postcode in one of those regions, such as NE8 1HH for Gateshead, to see a full list
 
-Use `npm run dev` in place of the last two lines of step 2 if you are changing the code. It restarts when you save a file, and answers are lost each time it does.
+Use `npm run dev` in place of `npm run build` and `npm start` if you are changing the code. It restarts when you save a file, and answers are lost each time it does.
 
 To leave either part out:
 
@@ -527,13 +534,6 @@ docker compose --profile app stop
 docker compose --profile app ps
 ```
 
-If the API does not start and its release step says `getaddrinfo ENOTFOUND postgres`, the database container has lost its network. Remove the containers and start again. The database keeps its data:
-
-```sh
-docker compose --profile app down
-docker compose --profile app up --build -d --wait
-```
-
 ## Run it in Docker
 
 The `Dockerfile` builds the app as a container image. The same image runs on a laptop, on Heroku and, later, on the GOV.UK Business platform on Kubernetes. To build it and run it with Redis (requires Docker):
@@ -544,13 +544,24 @@ docker compose --profile app up --build
 
 Then go to http://localhost:3000. It runs the production image with development settings: made-up Companies House data, no emails sent and no HTTPS redirect. To test the password page, set `SITE_PASSWORD` before the command.
 
-To read the schemes from the [funding data API](https://github.com/govuk-business/business-finding-funding-api) as well, check it out next to this repository and run:
+To read the schemes from the [funding data API](https://github.com/govuk-business/bus-finding-funding-api) as well, check it out next to this repository and run, in this folder:
 
 ```sh
+export TOKEN_PUBLIC_KEY="$(cat ../bus-finding-funding-api/local/token-public.pem)"
+export TOKEN_WRITE_KEYS="$(cd ../bus-finding-funding-api && scripts/public-keys.sh fingerprint local/token-public.pem)"
+export FUNDING_API_TOKEN="$(cd ../bus-finding-funding-api && scripts/issue-token.sh --client find-funding --days 1)"
 docker compose -f compose.yaml -f compose.api.yaml --profile app up --build
 ```
 
-This also starts the API's database and runs its release step (the migrations and the TPX import) before the API starts. If the API is checked out somewhere else, set `FUNDING_API_REPO` to its folder.
+This also starts the API's database and runs its release step, the migrations, before the API starts. The key pair is the one the API's `scripts/create-key.sh` makes. `TOKEN_WRITE_KEYS` lets the API accept a token from the same key that can change schemes, which loading the workbook through the Funding admin needs. If the API is checked out somewhere else, set `FUNDING_API_REPO` to its folder, and change the paths above.
+
+The API's database starts with no schemes. To load the made-up example schemes that the API's tests use, while it is running:
+
+```sh
+docker compose -f compose.yaml -f compose.api.yaml exec -T postgres psql -U funding funding < ../bus-finding-funding-api/src/test/resources/db/example-schemes.sql
+```
+
+For the real schemes, upload the workbook through the Funding admin, as in step 2 of [With the real AI step and the real funding schemes](#with-the-real-ai-step-and-the-real-funding-schemes).
 
 To stop it, run the same command with `down` in place of `up --build`.
 

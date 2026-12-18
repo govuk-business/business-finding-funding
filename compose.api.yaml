@@ -1,17 +1,23 @@
 # Adds the funding data API, its database and its release step to
 # compose.yaml, and has Find funding read the schemes from it:
 #
+#   export TOKEN_PUBLIC_KEY="$(cat ../bus-finding-funding-api/local/token-public.pem)"
+#   export TOKEN_WRITE_KEYS="$(cd ../bus-finding-funding-api && scripts/public-keys.sh fingerprint local/token-public.pem)"
+#   export FUNDING_API_TOKEN="$(cd ../bus-finding-funding-api && scripts/issue-token.sh --client find-funding --days 1)"
 #   docker compose -f compose.yaml -f compose.api.yaml --profile app up --build
 #
-# Needs business-finding-funding-api checked out next to this repository, or
-# FUNDING_API_REPO set to where it is. See "Run it in Docker" in README.md.
+# Needs bus-finding-funding-api checked out next to this repository, or
+# FUNDING_API_REPO set to where it is. The API's database starts with no
+# schemes. See "Run it in Docker" in README.md.
 include:
-  - path: ${FUNDING_API_REPO:-../business-finding-funding-api}/compose.yaml
+  - path: ${FUNDING_API_REPO:-../bus-finding-funding-api}/compose.yaml
 
 services:
   app:
     environment:
-      FUNDING_API_URL: http://api:3001
+      FUNDING_API_URL: http://api:8080
+      # A token signed with the key whose public half is in TOKEN_PUBLIC_KEY.
+      FUNDING_API_TOKEN: ${FUNDING_API_TOKEN:-}
     depends_on:
       api:
         condition: service_healthy
