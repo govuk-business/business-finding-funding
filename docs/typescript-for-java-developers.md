@@ -23,7 +23,7 @@ The pieces are smaller than their Spring equivalents, and less is done for you. 
 | `./gradlew test` | `npm test` | |
 | `javac` | `tsc`, run by `npm run typecheck` and `npm run build` | See [Types are only checked when you ask](#types-are-only-checked-when-you-ask) |
 | The jar | The `dist` folder, with `node_modules`, `views` and `data` beside it | Nothing is packed into one file |
-| Spotless | Nothing | There is no formatter or linter. Match the code around you |
+| Checkstyle and Spotless | ESLint and Prettier, run by `npm run lint` | The HMPPS rules and layout, as in the Funding admin. `npm run lint-fix` corrects the layout |
 
 ### In the code
 

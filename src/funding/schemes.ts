@@ -26,7 +26,7 @@ export interface Scheme {
     localAuthorities?: string[]
   }
   // In pounds. Leave out either end if there is no limit.
-  amount?: { min?: number, max?: number }
+  amount?: { min?: number; max?: number }
   // Sector and purpose values from the questions. Leave out to match all.
   sectors?: string[]
   purposes?: string[]
@@ -57,17 +57,17 @@ const DATA_FILE = path.join(__dirname, '..', '..', 'data', 'funding-schemes.json
 
 const TYPES: FundingType[] = ['loan', 'grant', 'equity']
 
-function isDate (value: unknown): boolean {
+function isDate(value: unknown): boolean {
   return typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(value))
 }
 
-function isStringList (value: unknown): boolean {
-  return Array.isArray(value) && value.every((item) => typeof item === 'string' && item !== '')
+function isStringList(value: unknown): boolean {
+  return Array.isArray(value) && value.every(item => typeof item === 'string' && item !== '')
 }
 
 // Returns a list of problems with the schemes, or an empty list if there
 // are none.
-export function checkSchemes (schemes: unknown): string[] {
+export function checkSchemes(schemes: unknown): string[] {
   if (!Array.isArray(schemes)) return ['Schemes must be a list']
 
   const problems: string[] = []
@@ -75,13 +75,16 @@ export function checkSchemes (schemes: unknown): string[] {
 
   schemes.forEach((scheme: Partial<Record<keyof Scheme, unknown>>, index) => {
     const name = typeof scheme.id === 'string' ? scheme.id : `scheme ${index + 1}`
-    const problem = (message: string): void => { problems.push(`${name}: ${message}`) }
+    const problem = (message: string): void => {
+      problems.push(`${name}: ${message}`)
+    }
 
     for (const field of ['id', 'name', 'provider', 'summary', 'url'] as const) {
       if (typeof scheme[field] !== 'string' || scheme[field] === '') problem(`${field} is missing`)
     }
     if (typeof scheme.id === 'string') {
-      if (!/^[a-z0-9]+([_-][a-z0-9]+)*$/.test(scheme.id)) problem('id must use lower case letters and numbers, joined by hyphens or underscores')
+      if (!/^[a-z0-9]+([_-][a-z0-9]+)*$/.test(scheme.id))
+        problem('id must use lower case letters and numbers, joined by hyphens or underscores')
       if (ids.has(scheme.id)) problem('id is used more than once')
       ids.add(scheme.id)
     }
@@ -89,7 +92,8 @@ export function checkSchemes (schemes: unknown): string[] {
     if (typeof scheme.url === 'string' && !scheme.url.startsWith('https://')) problem('url must start with https://')
     if (!isDate(scheme.checkedOn)) problem('checkedOn must be a date like 2026-10-08')
     if (scheme.closesOn !== undefined && !isDate(scheme.closesOn)) problem('closesOn must be a date like 2026-10-08')
-    if (scheme.status !== undefined && (typeof scheme.status !== 'string' || scheme.status === '')) problem('status must be text')
+    if (scheme.status !== undefined && (typeof scheme.status !== 'string' || scheme.status === ''))
+      problem('status must be text')
     if (!isStringList(scheme.eligibility)) problem('eligibility must be a list of text')
 
     for (const field of ['sectors', 'purposes'] as const) {
@@ -106,7 +110,8 @@ export function checkSchemes (schemes: unknown): string[] {
     const amount = scheme.amount as Scheme['amount'] | undefined
     if (amount !== undefined) {
       const { min = 0, max = Infinity } = amount
-      if (typeof min !== 'number' || typeof max !== 'number' || min < 0 || min > max) problem('amount must have a min no bigger than its max')
+      if (typeof min !== 'number' || typeof max !== 'number' || min < 0 || min > max)
+        problem('amount must have a min no bigger than its max')
     }
   })
 
@@ -115,7 +120,7 @@ export function checkSchemes (schemes: unknown): string[] {
 
 // Checks funding data from the file or the funding data API, and throws an
 // error listing every problem.
-export function checkFunding (data: unknown, source: string): FundingData {
+export function checkFunding(data: unknown, source: string): FundingData {
   const { example, schemes } = (data ?? {}) as Partial<FundingData>
   const problems = checkSchemes(schemes)
 
@@ -124,6 +129,6 @@ export function checkFunding (data: unknown, source: string): FundingData {
   return { example, schemes } as FundingData
 }
 
-export function loadFunding (file = DATA_FILE): FundingData {
+export function loadFunding(file = DATA_FILE): FundingData {
   return checkFunding(JSON.parse(fs.readFileSync(file, 'utf8')), path.basename(file))
 }

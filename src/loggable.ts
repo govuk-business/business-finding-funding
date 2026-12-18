@@ -8,7 +8,7 @@
 export class LoggableError extends Error {}
 
 // What to write to the logs about an error.
-export function loggable (err: unknown): string {
+export function loggable(err: unknown): string {
   if (err instanceof LoggableError) return err.message
   return `an unexpected ${err instanceof Error && /^\w{1,40}$/.test(err.name) ? err.name : 'error'}`
 }
@@ -16,10 +16,10 @@ export function loggable (err: unknown): string {
 // The same, followed by the lines of the stack that say where in the code
 // the error happened. A stack begins with the message, which can run over
 // several lines, so everything up to the end of the message is left out.
-export function loggableWithPlace (err: unknown): string {
+export function loggableWithPlace(err: unknown): string {
   if (!(err instanceof Error) || typeof err.stack !== 'string') return loggable(err)
 
   const start = err.message ? err.stack.indexOf(err.message) : -1
   const after = start < 0 ? err.stack : err.stack.slice(start + err.message.length)
-  return [loggable(err), ...after.split('\n').filter((line) => /^\s+at /.test(line))].join('\n')
+  return [loggable(err), ...after.split('\n').filter(line => /^\s+at /.test(line))].join('\n')
 }

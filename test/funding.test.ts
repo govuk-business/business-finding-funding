@@ -7,13 +7,30 @@ import { checkSchemes, loadFunding, type Scheme } from '../src/funding/schemes'
 import type { Area } from '../src/postcodes'
 import { answerEverything, Browser, startServer, type TestServer } from './helpers'
 
-const MANCHESTER: Area = { postcode: 'M60 2LA', localAuthority: 'Manchester', localAuthorityCode: 'E08000003', region: 'North West', country: 'England' }
-const LEEDS: Area = { postcode: 'LS1 1UR', localAuthority: 'Leeds', localAuthorityCode: 'E08000035', region: 'Yorkshire and The Humber', country: 'England' }
-const EDINBURGH: Area = { postcode: 'EH1 1YZ', localAuthority: 'City of Edinburgh', localAuthorityCode: 'S12000036', country: 'Scotland' }
+const MANCHESTER: Area = {
+  postcode: 'M60 2LA',
+  localAuthority: 'Manchester',
+  localAuthorityCode: 'E08000003',
+  region: 'North West',
+  country: 'England',
+}
+const LEEDS: Area = {
+  postcode: 'LS1 1UR',
+  localAuthority: 'Leeds',
+  localAuthorityCode: 'E08000035',
+  region: 'Yorkshire and The Humber',
+  country: 'England',
+}
+const EDINBURGH: Area = {
+  postcode: 'EH1 1YZ',
+  localAuthority: 'City of Edinburgh',
+  localAuthorityCode: 'S12000036',
+  country: 'Scotland',
+}
 
 const TODAY = '2026-10-08'
 
-function scheme (overrides: Partial<Scheme> = {}): Scheme {
+function scheme(overrides: Partial<Scheme> = {}): Scheme {
   return {
     id: 'test-scheme',
     type: 'loan',
@@ -23,7 +40,7 @@ function scheme (overrides: Partial<Scheme> = {}): Scheme {
     url: 'https://www.example.com/test',
     checkedOn: '2026-10-01',
     eligibility: ['Any business'],
-    ...overrides
+    ...overrides,
   }
 }
 
@@ -32,7 +49,7 @@ const ANSWERS: Answers = {
   sectors: ['manufacturing'],
   purposes: ['equipment'],
   amounts: ['25k-to-50k'],
-  matchFunding: 'yes'
+  matchFunding: 'yes',
 }
 
 test('the example funding data is valid', () => {
@@ -51,7 +68,7 @@ test('problems with the funding data are reported', () => {
     scheme({ id: 'Bad Id', url: 'http://example.com', checkedOn: '09/09/2026' }),
     { ...scheme({ id: 'two' }), type: 'mortgage' },
     scheme({ id: 'two', amount: { min: 10, max: 5 } }),
-    { ...scheme({ id: 'three' }), eligibility: 'everyone' }
+    { ...scheme({ id: 'three' }), eligibility: 'everyone' },
   ])
 
   assert.deepEqual(problems, [
@@ -61,7 +78,7 @@ test('problems with the funding data are reported', () => {
     'two: type must be one of loan, grant, equity',
     'two: id is used more than once',
     'two: amount must have a min no bigger than its max',
-    'three: eligibility must be a list of text'
+    'three: eligibility must be a list of text',
   ])
 })
 
@@ -85,10 +102,19 @@ test('closed schemes and schemes outside the business’s areas are not shown', 
   for (const status of ['open-paused', 'open-exhausted', 'closed-cyclical', 'closed-permanent', 'pre-launch']) {
     assert.equal(matchScheme(scheme({ status }), ANSWERS, TODAY), undefined, status)
   }
-  assert.equal(matchScheme(scheme({ areas: { localAuthorities: [LEEDS.localAuthorityCode] } }), ANSWERS, TODAY), undefined)
+  assert.equal(
+    matchScheme(scheme({ areas: { localAuthorities: [LEEDS.localAuthorityCode] } }), ANSWERS, TODAY),
+    undefined,
+  )
 
   // The premises area counts too.
-  assert.ok(matchScheme(scheme({ areas: { localAuthorities: [LEEDS.localAuthorityCode] } }), { ...ANSWERS, premisesArea: LEEDS }, TODAY))
+  assert.ok(
+    matchScheme(
+      scheme({ areas: { localAuthorities: [LEEDS.localAuthorityCode] } }),
+      { ...ANSWERS, premisesArea: LEEDS },
+      TODAY,
+    ),
+  )
 })
 
 test('equity is only shown to businesses open to, or not sure about, investors', () => {
@@ -117,22 +143,29 @@ test('a scheme is most relevant if it matches the amount, sector, purpose and ma
 })
 
 test('results are grouped by type, with local schemes first', () => {
-  const results = findFunding([
-    scheme({ id: 'uk-loan', name: 'A UK loan' }),
-    scheme({ id: 'local-loan', name: 'B local loan', areas: { localAuthorities: [MANCHESTER.localAuthorityCode] } }),
-    scheme({ id: 'regional-loan', name: 'C regional loan', areas: { regions: ['North West'] } }),
-    scheme({ id: 'other-loan', name: 'D loan for builders', sectors: ['construction'] }),
-    scheme({ id: 'grant', type: 'grant', name: 'A grant' })
-  ], ANSWERS, TODAY)
+  const results = findFunding(
+    [
+      scheme({ id: 'uk-loan', name: 'A UK loan' }),
+      scheme({ id: 'local-loan', name: 'B local loan', areas: { localAuthorities: [MANCHESTER.localAuthorityCode] } }),
+      scheme({ id: 'regional-loan', name: 'C regional loan', areas: { regions: ['North West'] } }),
+      scheme({ id: 'other-loan', name: 'D loan for builders', sectors: ['construction'] }),
+      scheme({ id: 'grant', type: 'grant', name: 'A grant' }),
+    ],
+    ANSWERS,
+    TODAY,
+  )
 
-  assert.deepEqual(results.map((r) => ({
-    type: r.type,
-    mostRelevant: r.mostRelevant.map((s) => s.id),
-    possibleFit: r.possibleFit.map((s) => s.id)
-  })), [
-    { type: 'loan', mostRelevant: ['local-loan', 'regional-loan', 'uk-loan'], possibleFit: ['other-loan'] },
-    { type: 'grant', mostRelevant: ['grant'], possibleFit: [] }
-  ])
+  assert.deepEqual(
+    results.map(r => ({
+      type: r.type,
+      mostRelevant: r.mostRelevant.map(s => s.id),
+      possibleFit: r.possibleFit.map(s => s.id),
+    })),
+    [
+      { type: 'loan', mostRelevant: ['local-loan', 'regional-loan', 'uk-loan'], possibleFit: ['other-loan'] },
+      { type: 'grant', mostRelevant: ['grant'], possibleFit: [] },
+    ],
+  )
 })
 
 test('amounts and card details are formatted the same way everywhere', () => {
@@ -141,10 +174,23 @@ test('amounts and card details are formatted the same way everywhere', () => {
   assert.equal(formatAmount({ min: 5000 }), 'From £5,000')
   assert.equal(formatAmount(undefined), undefined)
 
-  const rows = schemeRows(scheme({ type: 'grant', amount: { max: 3000 }, matchFundingRequired: true, closesOn: '2027-03-31', eligibility: ['<b>Small</b>'] }))
-  assert.deepEqual(rows.map((row) => row.key.text), ['Grant amount', 'Match funding', 'Apply by', 'Eligibility'])
+  const rows = schemeRows(
+    scheme({
+      type: 'grant',
+      amount: { max: 3000 },
+      matchFundingRequired: true,
+      closesOn: '2027-03-31',
+      eligibility: ['<b>Small</b>'],
+    }),
+  )
+  assert.deepEqual(
+    rows.map(row => row.key.text),
+    ['Grant amount', 'Match funding', 'Apply by', 'Eligibility'],
+  )
   assert.deepEqual(rows[2].value, { text: '31 March 2027' })
-  assert.deepEqual(rows[3].value, { html: '<ul class="govuk-list govuk-list--bullet"><li>&#60;b&#62;Small&#60;/b&#62;</li></ul>' })
+  assert.deepEqual(rows[3].value, {
+    html: '<ul class="govuk-list govuk-list--bullet"><li>&#60;b&#62;Small&#60;/b&#62;</li></ul>',
+  })
 })
 
 // The pages, using the example funding data.

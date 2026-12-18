@@ -28,7 +28,7 @@ The website holds no data of its own. Answers are kept in Redis for a day, and t
 | Part | What it is |
 | ---- | ---------- |
 | Language | TypeScript, compiled to JavaScript |
-| Runs on | Node.js 24 |
+| Runs on | Node.js 26 |
 | Web framework | Express 5 |
 | Pages | Nunjucks templates, built from [GOV.UK Frontend](https://design-system.service.gov.uk/) components |
 | Answers | Redis, or memory on a laptop |
@@ -210,7 +210,7 @@ The [README](../README.md#describing-your-business-in-your-own-words) covers thi
 
 ## Build and deployment
 
-GitHub Actions checks the types, builds and runs the tests on every pull request. It also builds the container image, starts it and checks it is healthy.
+GitHub Actions checks the code against the HMPPS rules, checks the types, builds and runs the tests on every pull request. It also builds the container image, starts it and checks it is healthy.
 
 A merge to `main` deploys to Heroku once the tests and the container check pass. The deploy script builds the container image from the `Dockerfile`, pushes it to Heroku and releases it, the same way as the Funding admin. It waits for the new version, checks that `/health` is `UP` and comes from the commit that was deployed, and goes back to the previous version if the check fails.
 

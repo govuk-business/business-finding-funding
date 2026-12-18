@@ -25,30 +25,38 @@ export type Fields = Record<string, string | number | undefined>
 
 let format: LogFormat = 'text'
 
-export function setLogFormat (value: LogFormat): void {
+export function setLogFormat(value: LogFormat): void {
   format = value
 }
 
 const requestContext = new AsyncLocalStorage<{ requestId: string }>()
 
 // The identifier of the request being handled, if there is one.
-export function currentRequestId (): string | undefined {
+export function currentRequestId(): string | undefined {
   return requestContext.getStore()?.requestId
 }
 
 // Runs something as part of the request with this identifier.
-export function withRequestId<T> (requestId: string, run: () => T): T {
+export function withRequestId<T>(requestId: string, run: () => T): T {
   return requestContext.run({ requestId }, run)
 }
 
 export const log = {
-  info: (message: string, fields?: Fields) => { write('INFO', message, fields) },
-  warn: (message: string, fields?: Fields) => { write('WARN', message, fields) },
-  error: (message: string, fields?: Fields) => { write('ERROR', message, fields) }
+  info: (message: string, fields?: Fields) => {
+    write('INFO', message, fields)
+  },
+  warn: (message: string, fields?: Fields) => {
+    write('WARN', message, fields)
+  },
+  error: (message: string, fields?: Fields) => {
+    write('ERROR', message, fields)
+  },
 }
 
-function write (level: Level, message: string, fields: Fields = {}): void {
-  const print = level === 'ERROR' ? console.error : level === 'WARN' ? console.warn : console.log
+function write(level: Level, message: string, fields: Fields = {}): void {
+  // Looked up each time, because the tests replace these to read the logs.
+  // eslint-disable-next-line no-console
+  const print = { ERROR: console.error, WARN: console.warn, INFO: console.log }[level]
   if (format === 'text') {
     print(message)
     return
@@ -58,7 +66,7 @@ function write (level: Level, message: string, fields: Fields = {}): void {
     '@timestamp': new Date().toISOString(),
     log: { level },
     service: { name: 'business-finding-funding' },
-    message
+    message,
   }
   const all: Fields = { 'http.request.id': currentRequestId(), ...fields, 'ecs.version': '8.11' }
   for (const [name, value] of Object.entries(all)) {
@@ -69,11 +77,14 @@ function write (level: Level, message: string, fields: Fields = {}): void {
 
 // Puts a value at a dotted name, so "url.path" becomes { url: { path } }, as
 // the API writes it.
-function place (into: Record<string, unknown>, [first, ...rest]: string[], value: unknown): void {
+function place(into: Record<string, unknown>, [first, ...rest]: string[], value: unknown): void {
+  // The line is built up in place, one name at a time.
   if (rest.length === 0) {
+    // eslint-disable-next-line no-param-reassign
     into[first] = value
     return
   }
+  // eslint-disable-next-line no-param-reassign
   const inner = (into[first] ??= {}) as Record<string, unknown>
   place(inner, rest, value)
 }
@@ -109,7 +120,7 @@ const PLAIN_ID = /^[A-Za-z0-9._-]{1,128}$/
 // The identifier comes from the X-Request-Id header, which Heroku's router
 // sends, or is made up. It is sent back in the same header, and passed to the
 // funding data API.
-export function requestLog (req: Request, res: Response, next: NextFunction): void {
+export function requestLog(req: Request, res: Response, next: NextFunction): void {
   const header = req.get('X-Request-Id')
   const requestId = header !== undefined && PLAIN_ID.test(header) ? header : crypto.randomUUID()
   const started = process.hrtime.bigint()
@@ -136,7 +147,7 @@ export function requestLog (req: Request, res: Response, next: NextFunction): vo
         'url.path': page,
         'http.response.status_code': finished ? status : undefined,
         'event.outcome': finished ? undefined : 'unknown',
-        'event.duration': duration
+        'event.duration': duration,
       })
     })
   }

@@ -12,23 +12,23 @@ after(() => {
   server.close()
 })
 
-function browser (): Browser {
+function browser(): Browser {
   return new Browser(server.baseUrl)
 }
 
-function assertRedirect (res: Response, location: string): void {
+function assertRedirect(res: Response, location: string): void {
   assert.equal(res.status, 302, `expected a redirect to ${location}`)
   assert.equal(res.headers.get('location'), location)
 }
 
-async function choose (b: Browser, companyNumber: string): Promise<void> {
+async function choose(b: Browser, companyNumber: string): Promise<void> {
   assertRedirect(await b.post('/business-name', { companyName: 'example' }), '/select-business')
   assertRedirect(await b.post('/select-business', { companyNumber }), '/confirm-business')
 }
 
 // Answers the business and area questions, using the registered address of
 // Example Bakery in Manchester.
-async function toSector (b: Browser): Promise<void> {
+async function toSector(b: Browser): Promise<void> {
   await choose(b, '00000001')
   assertRedirect(await b.post('/confirm-business'), '/registered-address')
   assertRedirect(await b.post('/registered-address', { useRegisteredAddress: 'yes' }), '/confirm-area')
@@ -36,7 +36,7 @@ async function toSector (b: Browser): Promise<void> {
 }
 
 // Answers every question without the premises or equity questions.
-async function toCheckAnswers (b: Browser): Promise<void> {
+async function toCheckAnswers(b: Browser): Promise<void> {
   await toSector(b)
   assertRedirect(await b.post('/sector', { sectors: 'manufacturing' }), '/purpose')
   assertRedirect(await b.post('/purpose', { purposes: 'equipment' }), '/amount')
@@ -45,7 +45,7 @@ async function toCheckAnswers (b: Browser): Promise<void> {
   assertRedirect(await b.post('/match-funding', { matchFunding: 'yes' }), '/check-answers')
 }
 
-function form (entries: Array<[string, string]>): URLSearchParams {
+function form(entries: Array<[string, string]>): URLSearchParams {
   return new URLSearchParams(entries)
 }
 
@@ -134,8 +134,26 @@ test('the whole journey, including the premises and equity questions', async () 
   const b = browser()
   await toSector(b)
 
-  assertRedirect(await b.post('/sector', form([['sectors', 'manufacturing'], ['sectors', 'wholesale-retail']])), '/purpose')
-  assertRedirect(await b.post('/purpose', form([['purposes', 'equipment'], ['purposes', 'premises']])), '/premises-area')
+  assertRedirect(
+    await b.post(
+      '/sector',
+      form([
+        ['sectors', 'manufacturing'],
+        ['sectors', 'wholesale-retail'],
+      ]),
+    ),
+    '/purpose',
+  )
+  assertRedirect(
+    await b.post(
+      '/purpose',
+      form([
+        ['purposes', 'equipment'],
+        ['purposes', 'premises'],
+      ]),
+    ),
+    '/premises-area',
+  )
 
   let body = await (await b.get('/premises-area')).text()
   assert.match(body, /Is the property you want to buy or rent in Manchester\?/)
@@ -149,7 +167,16 @@ test('the whole journey, including the premises and equity questions', async () 
   assert.match(body, /href="\/premises-postcode"[^>]*>Use a different postcode/)
 
   assertRedirect(await b.post('/confirm-premises-area'), '/amount')
-  assertRedirect(await b.post('/amount', form([['amounts', '25k-to-50k'], ['amounts', '50k-to-150k']])), '/timeframe')
+  assertRedirect(
+    await b.post(
+      '/amount',
+      form([
+        ['amounts', '25k-to-50k'],
+        ['amounts', '50k-to-150k'],
+      ]),
+    ),
+    '/timeframe',
+  )
   assertRedirect(await b.post('/timeframe', { timeframe: 'no-fixed-date' }), '/match-funding')
   assertRedirect(await b.post('/match-funding', { matchFunding: 'no' }), '/equity')
 
@@ -177,7 +204,15 @@ test('change links come back to check your answers', async () => {
   await toCheckAnswers(b)
 
   const body = await (await b.get('/check-answers')).text()
-  for (const path of ['/business-name', '/registered-address', '/sector', '/purpose', '/amount', '/timeframe', '/match-funding']) {
+  for (const path of [
+    '/business-name',
+    '/registered-address',
+    '/sector',
+    '/purpose',
+    '/amount',
+    '/timeframe',
+    '/match-funding',
+  ]) {
     assert.match(body, new RegExp(`href="${path}"`), path)
   }
   assert.doesNotMatch(body, /Open to investors/)
@@ -190,7 +225,16 @@ test('a change that makes a new question apply asks it before going back', async
   const b = browser()
   await toCheckAnswers(b)
 
-  assertRedirect(await b.post('/purpose', form([['purposes', 'equipment'], ['purposes', 'premises']])), '/premises-area')
+  assertRedirect(
+    await b.post(
+      '/purpose',
+      form([
+        ['purposes', 'equipment'],
+        ['purposes', 'premises'],
+      ]),
+    ),
+    '/premises-area',
+  )
   assertRedirect(await b.post('/premises-area', { premisesInArea: 'yes' }), '/check-answers')
   assert.match(await (await b.get('/check-answers')).text(), /Property location/)
 
@@ -232,7 +276,16 @@ test('choosing a different company clears the later answers', async () => {
 })
 
 test('pages send you to the first unanswered question', async () => {
-  for (const path of ['/select-business', '/confirm-business', '/registered-address', '/postcode', '/confirm-area', '/sector', '/equity', '/check-answers']) {
+  for (const path of [
+    '/select-business',
+    '/confirm-business',
+    '/registered-address',
+    '/postcode',
+    '/confirm-area',
+    '/sector',
+    '/equity',
+    '/check-answers',
+  ]) {
     assertRedirect(await browser().get(path), '/business-name')
   }
 
@@ -245,7 +298,10 @@ test('pages send you to the first unanswered question', async () => {
 test('company name must be given', async () => {
   const b = browser()
 
-  for (const [companyName, message] of [['', 'Enter your company name'], ['x'.repeat(161), 'Company name must be 160 characters or less']]) {
+  for (const [companyName, message] of [
+    ['', 'Enter your company name'],
+    ['x'.repeat(161), 'Company name must be 160 characters or less'],
+  ]) {
     const res = await b.post('/business-name', { companyName })
     const body = await res.text()
 
@@ -295,7 +351,7 @@ test('postcode must be a real UK postcode', async () => {
   for (const [postcode, message] of [
     ['', 'Enter a postcode'],
     ['ABC', 'Enter a full UK postcode, like SW1A 1AA'],
-    ['ZZ99 9ZZ', 'Enter a real postcode']
+    ['ZZ99 9ZZ', 'Enter a real postcode'],
   ]) {
     const res = await b.post('/postcode', { postcode })
     const body = await res.text()
@@ -311,8 +367,12 @@ test('choice questions show an error if they are not answered properly', async (
 
   const cases: Array<[string, URLSearchParams, string]> = [
     ['/sector', form([]), 'Select the sector your business is in'],
-    ['/sector', form(['manufacturing', 'construction', 'technology', 'education'].map((s) => ['sectors', s])), 'Select 3 sectors or fewer'],
-    ['/sector', form([['sectors', 'not-a-sector']]), 'Select the sector your business is in']
+    [
+      '/sector',
+      form(['manufacturing', 'construction', 'technology', 'education'].map(s => ['sectors', s])),
+      'Select 3 sectors or fewer',
+    ],
+    ['/sector', form([['sectors', 'not-a-sector']]), 'Select the sector your business is in'],
   ]
 
   for (const [path, body, message] of cases) {
@@ -327,7 +387,13 @@ test('choice questions show an error if they are not answered properly', async (
   await b.post('/sector', { sectors: 'manufacturing' })
   await b.post('/purpose', { purposes: 'equipment' })
 
-  const amount = await b.post('/amount', form([['amounts', 'up-to-10k'], ['amounts', 'not-sure']]))
+  const amount = await b.post(
+    '/amount',
+    form([
+      ['amounts', 'up-to-10k'],
+      ['amounts', 'not-sure'],
+    ]),
+  )
   assert.equal(amount.status, 400)
   assert.match(await amount.text(), /Select how much money you need, or select ‘I do not know how much I need’/)
 
@@ -345,7 +411,10 @@ test('a session cookie that has been changed is ignored', async () => {
   const [id, signature] = cookie.split('.')
 
   for (const changed of [`${id}x.${signature}`, `${id}.${signature}x`, id, '']) {
-    const res = await fetch(`${server.baseUrl}/confirm-business`, { headers: { Cookie: `session=${changed}` }, redirect: 'manual' })
+    const res = await fetch(`${server.baseUrl}/confirm-business`, {
+      headers: { Cookie: `session=${changed}` },
+      redirect: 'manual',
+    })
     assertRedirect(res, '/business-name')
   }
 })

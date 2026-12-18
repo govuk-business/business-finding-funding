@@ -9,18 +9,23 @@ import { answerEverything, Browser, startServer, type TestServer } from './helpe
 // Stands in for the funding data API (govuk-business/business-finding-funding-api),
 // answering /v1/schemes as it does. When it is given a token, it refuses
 // requests that do not send it, as the API does.
-async function startFakeApi (funding: FundingData = loadFunding(), token?: string): Promise<TestServer> {
+async function startFakeApi(funding: FundingData = loadFunding(), token?: string): Promise<TestServer> {
   const app = express()
   app.get('/v1/schemes', (req, res) => {
     if (token && req.get('authorization') !== `Bearer ${token}`) {
-      res.status(401).type('application/problem+json').json({ type: 'about:blank', title: 'Token required', status: 401 })
+      res
+        .status(401)
+        .type('application/problem+json')
+        .json({ type: 'about:blank', title: 'Token required', status: 401 })
       return
     }
     res.json({ example: funding.example, count: funding.schemes.length, schemes: funding.schemes })
   })
 
   const server = app.listen(0)
-  await new Promise((resolve) => server.once('listening', resolve))
+  await new Promise(resolve => {
+    server.once('listening', resolve)
+  })
   const { port } = server.address() as AddressInfo
   return { baseUrl: `http://127.0.0.1:${port}`, close: () => server.close() }
 }
@@ -55,7 +60,7 @@ test('Find funding keeps the schemes for a few minutes, and uses the last copy i
   let calls = 0
   let failing = false
   const fetchFn = (async (url: string) => {
-    calls++
+    calls += 1
     if (failing) throw new Error('connection refused')
     return fetch(url)
   }) as unknown as typeof fetch
@@ -77,7 +82,10 @@ test('Find funding checks the schemes it reads from the API', async () => {
   const bad = await startFakeApi({ example: true, schemes: [{ ...loadFunding().schemes[0], checkedOn: 'last week' }] })
 
   try {
-    await assert.rejects(new FundingApi(bad.baseUrl).get(), /Problems with the funding data API:\n.*checkedOn must be a date/)
+    await assert.rejects(
+      new FundingApi(bad.baseUrl).get(),
+      /Problems with the funding data API:\n.*checkedOn must be a date/,
+    )
     await assert.rejects(new FundingApi(`${bad.baseUrl}/nowhere`).get(), /The funding data API returned 404/)
   } finally {
     bad.close()
@@ -96,7 +104,10 @@ test('Find funding sends its token to the API, and only when it has one', async 
   const protectedApi = await startFakeApi(loadFunding(), TOKEN)
 
   try {
-    assert.equal((await new FundingApi(protectedApi.baseUrl, TOKEN, fetchFn).get()).schemes.length, loadFunding().schemes.length)
+    assert.equal(
+      (await new FundingApi(protectedApi.baseUrl, TOKEN, fetchFn).get()).schemes.length,
+      loadFunding().schemes.length,
+    )
     await new FundingApi(api.baseUrl, undefined, fetchFn).get()
 
     assert.deepEqual(sent, [`Bearer ${TOKEN}`, null])
@@ -105,9 +116,11 @@ test('Find funding sends its token to the API, and only when it has one', async 
   }
 })
 
-test('if the API refuses the token, Find funding says so without writing the token to the logs', async (t) => {
+test('if the API refuses the token, Find funding says so without writing the token to the logs', async t => {
   const warnings: string[] = []
-  t.mock.method(console, 'warn', (message: string) => { warnings.push(message) })
+  t.mock.method(console, 'warn', (message: string) => {
+    warnings.push(message)
+  })
   const protectedApi = await startFakeApi(loadFunding(), TOKEN)
   const wrong = 'a-made-up-token-for-the-tests-0002'
 
@@ -115,13 +128,17 @@ test('if the API refuses the token, Find funding says so without writing the tok
     const refused = /The funding data API returned 401\. Check that FUNDING_API_TOKEN is set to a token the API accepts/
 
     await assert.rejects(new FundingApi(protectedApi.baseUrl).get(), refused)
-    await assert.rejects(new FundingApi(protectedApi.baseUrl, wrong).get(), (err: Error) => refused.test(err.message) && !err.message.includes(wrong))
+    await assert.rejects(
+      new FundingApi(protectedApi.baseUrl, wrong).get(),
+      (err: Error) => refused.test(err.message) && !err.message.includes(wrong),
+    )
 
     // The last copy is used if the token stops working, for example while
     // it is being replaced.
     let token = TOKEN
     let now = Date.parse('2026-12-04T09:00:00Z')
-    const fetchFn = (async (url: string, init: RequestInit) => fetch(url, { ...init, headers: { Authorization: `Bearer ${token}` } })) as unknown as typeof fetch
+    const fetchFn = (async (url: string, init: RequestInit) =>
+      fetch(url, { ...init, headers: { Authorization: `Bearer ${token}` } })) as unknown as typeof fetch
     const source = new FundingApi(protectedApi.baseUrl, TOKEN, fetchFn, () => now)
     const first = await source.get()
 

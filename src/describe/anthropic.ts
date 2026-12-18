@@ -56,8 +56,10 @@ export interface Call {
 // instructions are kept by the API for reuse. Tokens written to that store
 // and tokens read back from it are charged at different rates from ordinary
 // input, so each is logged.
-function logCall (call: Call): void {
-  log.info(`AI step: model=${call.model} stop=${call.stopReason} input=${call.inputTokens} cache_write=${call.cacheWriteTokens} cache_read=${call.cacheReadTokens} output=${call.outputTokens} ms=${call.ms}`)
+function logCall(call: Call): void {
+  log.info(
+    `AI step: model=${call.model} stop=${call.stopReason} input=${call.inputTokens} cache_write=${call.cacheWriteTokens} cache_read=${call.cacheReadTokens} output=${call.outputTokens} ms=${call.ms}`,
+  )
 }
 
 // Anthropic's client with the time limits above.
@@ -65,7 +67,7 @@ function logCall (call: Call): void {
 // The library can write every request to the logs, including what the
 // visitor wrote, if ANTHROPIC_LOG is set to debug. The level is set here so
 // that the environment cannot turn that on.
-export function anthropicClient (apiKey: string): MessagesClient {
+export function anthropicClient(apiKey: string): MessagesClient {
   return new Anthropic({ apiKey, timeout: TIMEOUT_MS, maxRetries: MAX_RETRIES, logLevel: 'warn' })
 }
 
@@ -89,12 +91,16 @@ const SETUP_PROBLEMS = [401, 403, 404]
 
 export class AnthropicInterpreter implements Interpreter {
   readonly madeUp = false
+
   private readonly model: string
+
   private readonly describeBadRequests: boolean
+
   private readonly client: MessagesClient
+
   private readonly record: (call: Call) => void
 
-  constructor ({ apiKey, model, describeBadRequests = false, client, record = logCall }: Options) {
+  constructor({ apiKey, model, describeBadRequests = false, client, record = logCall }: Options) {
     this.model = model ?? DEFAULT_MODEL
     this.describeBadRequests = describeBadRequests
     this.client = client ?? anthropicClient(apiKey)
@@ -103,33 +109,40 @@ export class AnthropicInterpreter implements Interpreter {
 
   // Describes a failure without anything the visitor wrote, in a message
   // written to be logged.
-  private failure (err: unknown): LoggableError {
+  private failure(err: unknown): LoggableError {
     // The overall time limit stops the call in the same way as a user would.
-    if (err instanceof Anthropic.APIConnectionTimeoutError || err instanceof Anthropic.APIUserAbortError) return new LoggableError('Anthropic\'s API took too long')
-    if (err instanceof Anthropic.APIConnectionError) return new LoggableError('Anthropic\'s API could not be reached')
+    if (err instanceof Anthropic.APIConnectionTimeoutError || err instanceof Anthropic.APIUserAbortError)
+      return new LoggableError("Anthropic's API took too long")
+    if (err instanceof Anthropic.APIConnectionError) return new LoggableError("Anthropic's API could not be reached")
     if (err instanceof Anthropic.APIError) {
       const status = err.status ?? 0
-      const detail = SETUP_PROBLEMS.includes(status) || (status === 400 && this.describeBadRequests) ? `: ${err.message}` : ''
-      return new LoggableError(`Anthropic's API returned ${err.status} ${err.type ?? 'error'} (request ${err.requestID ?? 'unknown'})${detail}`)
+      const detail =
+        SETUP_PROBLEMS.includes(status) || (status === 400 && this.describeBadRequests) ? `: ${err.message}` : ''
+      return new LoggableError(
+        `Anthropic's API returned ${err.status} ${err.type ?? 'error'} (request ${err.requestID ?? 'unknown'})${detail}`,
+      )
     }
-    return new LoggableError('The reply from Anthropic\'s API could not be read')
+    return new LoggableError("The reply from Anthropic's API could not be read")
   }
 
-  async interpret (conversation: Conversation): Promise<Interpretation> {
+  async interpret(conversation: Conversation): Promise<Interpretation> {
     const started = Date.now()
     let message: Message
 
     try {
-      message = await this.client.beta.messages.create({
-        model: this.model,
-        max_tokens: MAX_TOKENS,
-        betas: [FALLBACK],
-        fallbacks: 'default',
-        // The task is narrow, so the least thinking is asked for.
-        output_config: { effort: 'low', format: { type: 'json_schema', schema: REPLY_FORMAT } },
-        system: [{ type: 'text', text: INSTRUCTIONS, cache_control: { type: 'ephemeral' } }],
-        messages: [{ role: 'user', content: conversationText(conversation) }]
-      }, { signal: AbortSignal.timeout(DEADLINE_MS) })
+      message = await this.client.beta.messages.create(
+        {
+          model: this.model,
+          max_tokens: MAX_TOKENS,
+          betas: [FALLBACK],
+          fallbacks: 'default',
+          // The task is narrow, so the least thinking is asked for.
+          output_config: { effort: 'low', format: { type: 'json_schema', schema: REPLY_FORMAT } },
+          system: [{ type: 'text', text: INSTRUCTIONS, cache_control: { type: 'ephemeral' } }],
+          messages: [{ role: 'user', content: conversationText(conversation) }],
+        },
+        { signal: AbortSignal.timeout(DEADLINE_MS) },
+      )
     } catch (err) {
       throw this.failure(err)
     }
@@ -142,15 +155,18 @@ export class AnthropicInterpreter implements Interpreter {
       cacheReadTokens: usage.cache_read_input_tokens ?? 0,
       cacheWriteTokens: usage.cache_creation_input_tokens ?? 0,
       outputTokens: usage.output_tokens,
-      ms: Date.now() - started
+      ms: Date.now() - started,
     })
 
     if (message.stop_reason === 'refusal') {
-      throw new LoggableError(`Anthropic's safety checks declined the request (${message.stop_details?.category ?? 'no category'})`)
+      throw new LoggableError(
+        `Anthropic's safety checks declined the request (${message.stop_details?.category ?? 'no category'})`,
+      )
     }
-    if (message.stop_reason !== 'end_turn') throw new LoggableError(`The reply from Anthropic's API stopped early (${message.stop_reason})`)
+    if (message.stop_reason !== 'end_turn')
+      throw new LoggableError(`The reply from Anthropic's API stopped early (${message.stop_reason})`)
 
-    const text = message.content.findLast((block) => block.type === 'text')?.text
+    const text = message.content.findLast(block => block.type === 'text')?.text
     let reply: Record<string, unknown>
 
     try {

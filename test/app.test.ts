@@ -7,12 +7,12 @@ const PASSWORD = 'test-password'
 let server: TestServer
 let cookie: string
 
-function signIn (password: string, returnUrl = '/'): Promise<Response> {
+function signIn(password: string, returnUrl = '/'): Promise<Response> {
   return fetch(`${server.baseUrl}/password`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
     body: new URLSearchParams({ password, returnUrl }),
-    redirect: 'manual'
+    redirect: 'manual',
   })
 }
 
@@ -20,7 +20,8 @@ before(async () => {
   server = await startServer({ sitePassword: PASSWORD })
 
   const res = await signIn(PASSWORD)
-  cookie = (res.headers.get('set-cookie') ?? '').split(';')[0]
+  const [signedIn] = (res.headers.get('set-cookie') ?? '').split(';')
+  cookie = signedIn
 })
 
 after(() => {
@@ -93,7 +94,7 @@ test('start page renders with the GOV.UK template once signed in', async () => {
 
 test('health check is open, checks Redis and says which commit is running', async () => {
   const res = await fetch(`${server.baseUrl}/health`)
-  const body = await res.json() as { status: string, components: unknown, build: unknown }
+  const body = (await res.json()) as { status: string; components: unknown; build: unknown }
 
   assert.equal(res.status, 200)
   assert.equal(body.status, 'UP')
@@ -110,7 +111,12 @@ test('ping is open and says the app is running', async () => {
 
 test('info is open and says what was deployed', async () => {
   const res = await fetch(`${server.baseUrl}/info`, { redirect: 'manual' })
-  const body = await res.json() as { git: unknown, build: { name: string, version: string }, productId: string, uptime: unknown }
+  const body = (await res.json()) as {
+    git: unknown
+    build: { name: string; version: string }
+    productId: string
+    uptime: unknown
+  }
 
   assert.equal(res.status, 200)
   assert.deepEqual(body.git, { branch: 'test' })
@@ -127,7 +133,7 @@ test('health checks work over plain HTTP in production, without being sent to HT
       const res = await fetch(`${production.baseUrl}${check}`, { redirect: 'manual' })
       assert.equal(res.status, 200, check)
     }
-    const health = await (await fetch(`${production.baseUrl}/health`)).json() as { components: unknown }
+    const health = (await (await fetch(`${production.baseUrl}/health`)).json()) as { components: unknown }
     assert.deepEqual(health.components, { redis: { status: 'UP' }, sitePassword: { status: 'UP' } })
     const page = await fetch(`${production.baseUrl}/`, { redirect: 'manual' })
     assert.equal(page.status, 301)

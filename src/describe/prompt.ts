@@ -6,8 +6,8 @@ import type { Conversation } from './interpreter'
 // from the same lists of options as the question pages, so they cannot drift
 // apart.
 
-function list (options: Option[]): string {
-  return options.map((option) => `  ${option.value} | ${option.text}`).join('\n')
+function list(options: Option[]): string {
+  return options.map(option => `  ${option.value} | ${option.text}`).join('\n')
 }
 
 // The same for every visitor, so it can be reused between calls.
@@ -67,11 +67,11 @@ ${list(TIMEFRAMES)}
 matchFunding and equity
 ${list(YES_NO_NOT_SURE)}`
 
-function oneOf (options: Option[]): object {
-  return { type: 'string', enum: options.map((option) => option.value) }
+function oneOf(options: Option[]): object {
+  return { type: 'string', enum: options.map(option => option.value) }
 }
 
-function orNull (schema: object): object {
+function orNull(schema: object): object {
   return { anyOf: [schema, { type: 'null' }] }
 }
 
@@ -83,7 +83,18 @@ const ABOUT = ['sectors', 'purposes', 'amounts', 'timeframe', 'matchFunding', 'e
 export const REPLY_FORMAT = {
   type: 'object',
   additionalProperties: false,
-  required: ['understood', 'distress', 'sectors', 'purposes', 'amounts', 'timeframe', 'matchFunding', 'equity', 'postcode', 'nextQuestion'],
+  required: [
+    'understood',
+    'distress',
+    'sectors',
+    'purposes',
+    'amounts',
+    'timeframe',
+    'matchFunding',
+    'equity',
+    'postcode',
+    'nextQuestion',
+  ],
   properties: {
     understood: { type: 'boolean' },
     distress: { type: 'boolean' },
@@ -100,22 +111,24 @@ export const REPLY_FORMAT = {
       required: ['about', 'question'],
       properties: {
         about: { type: 'array', items: { type: 'string', enum: ABOUT } },
-        question: { type: 'string' }
-      }
-    })
-  }
+        question: { type: 'string' },
+      },
+    }),
+  },
 }
 
 // Keeps the person's words from closing the tags they are wrapped in.
-function escaped (text: string): string {
+function escaped(text: string): string {
   return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
 }
 
 // The part of each request that changes: today's date, the description, and
 // any follow-up questions asked so far with the replies.
-export function conversationText ({ description, exchanges, today }: Conversation): string {
-  const asked = exchanges.map(({ question, reply }) =>
-    `<asked>\n<question>${escaped(question)}</question>\n<reply>\n${escaped(reply)}\n</reply>\n</asked>`)
+export function conversationText({ description, exchanges, today }: Conversation): string {
+  const asked = exchanges.map(
+    ({ question, reply }) =>
+      `<asked>\n<question>${escaped(question)}</question>\n<reply>\n${escaped(reply)}\n</reply>\n</asked>`,
+  )
 
   return [`<today>${today}</today>`, `<description>\n${escaped(description)}\n</description>`, ...asked].join('\n')
 }

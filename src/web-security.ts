@@ -8,7 +8,7 @@ interface WebSecurityOptions {
 }
 
 // The nonce for this response, as a content security policy source.
-const nonce = (req: IncomingMessage, res: ServerResponse): string => `'nonce-${(res as Response).locals.cspNonce as string}'`
+const nonce = (req: IncomingMessage, res: ServerResponse): string => `'nonce-${(res as Response).locals.cspNonce}'`
 
 // Security headers, as in the Funding admin and other services built on the
 // HMPPS TypeScript template.
@@ -26,7 +26,7 @@ const nonce = (req: IncomingMessage, res: ServerResponse): string => `'nonce-${(
 //
 // It also keeps the website out of search results, because it is an
 // experiment.
-export function webSecurity ({ production }: WebSecurityOptions): Router {
+export default function webSecurity({ production }: WebSecurityOptions): Router {
   const router = express.Router()
 
   router.use((req, res, next) => {
@@ -44,12 +44,12 @@ export function webSecurity ({ production }: WebSecurityOptions): Router {
           fontSrc: ["'self'"],
           formAction: ["'self'"],
           frameAncestors: ["'none'"],
-          ...(production ? {} : { upgradeInsecureRequests: null })
-        }
+          ...(production ? {} : { upgradeInsecureRequests: null }),
+        },
       },
       crossOriginEmbedderPolicy: true,
-      strictTransportSecurity: production
-    })
+      strictTransportSecurity: production,
+    }),
   )
 
   router.use((req, res, next) => {

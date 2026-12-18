@@ -9,7 +9,7 @@ import { Browser, startServer, type TestServer } from './helpers'
 
 const interpreter: Interpreter = {
   madeUp: false,
-  interpret: async () => ({ understood: true, reading: {} })
+  interpret: async () => ({ understood: true, reading: {} }),
 }
 
 let server: TestServer
@@ -22,20 +22,22 @@ after(() => {
   server.close()
 })
 
-function browser (): Browser {
+function browser(): Browser {
   return new Browser(server.baseUrl)
 }
 
-function assertRedirect (res: Response, location: string): void {
+function assertRedirect(res: Response, location: string): void {
   assert.equal(res.status, 302, `expected a redirect to ${location}`)
   assert.equal(res.headers.get('location'), location)
 }
 
 // Returns what was written to the log while running.
-async function logged (run: () => Promise<unknown>): Promise<string[]> {
+async function logged(run: () => Promise<unknown>): Promise<string[]> {
   const lines: string[] = []
   const original = console.log
-  console.log = (...args: unknown[]) => { lines.push(args.join(' ')) }
+  console.log = (...args: unknown[]) => {
+    lines.push(args.join(' '))
+  }
   try {
     await run()
   } finally {
@@ -61,7 +63,10 @@ test('"Start now" deletes earlier answers, then asks how to start, with nothing 
   assert.doesNotMatch(await (await b.get('/describe')).text(), /bigger oven/)
 
   const body = await (await b.get('/how-to-start')).text()
-  assert.match(body, /<title>How do you want to tell us about your business\? – Find funding for your business – GOV.UK<\/title>/)
+  assert.match(
+    body,
+    /<title>How do you want to tell us about your business\? – Find funding for your business – GOV.UK<\/title>/,
+  )
   assert.match(body, /<h1 class="govuk-fieldset__heading">\s*How do you want to tell us about your business\?/)
   assert.match(body, /value="questions"/)
   assert.match(body, /Answer a few questions/)
@@ -87,7 +92,9 @@ test('a choice is needed', async () => {
 test('answering the questions goes to the first question, which links back to the choice', async () => {
   const b = browser()
   let res: Response | undefined
-  const lines = await logged(async () => { res = await b.post('/how-to-start', { route: 'questions' }) })
+  const lines = await logged(async () => {
+    res = await b.post('/how-to-start', { route: 'questions' })
+  })
 
   assertRedirect(res as Response, '/business-name')
   assert.deepEqual(lines, ['How to start: questions'])
@@ -101,7 +108,9 @@ test('answering the questions goes to the first question, which links back to th
 test('describing the business goes to the description page, which links back to the choice', async () => {
   const b = browser()
   let res: Response | undefined
-  const lines = await logged(async () => { res = await b.post('/how-to-start', { route: 'describe' }) })
+  const lines = await logged(async () => {
+    res = await b.post('/how-to-start', { route: 'describe' })
+  })
 
   assertRedirect(res as Response, '/describe')
   assert.deepEqual(lines, ['How to start: describe'])

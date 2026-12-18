@@ -8,8 +8,8 @@ It is written for a developer who knows Java and has not used TypeScript or Node
 
 | You need | Why | How to check |
 | -------- | --- | ------------ |
-| Node.js 24 | It runs the code, as the JVM runs Java | `node -v` shows `v24` |
-| npm | It fetches the libraries, as Gradle does. It comes with Node.js | `npm -v` shows a version |
+| Node.js 26 | It runs the code, as the JVM runs Java | `node -v` shows `v26` |
+| npm 11.21 or later | It fetches the libraries, as Gradle does. It comes with Node.js: a recent Node.js 26 has a new enough one | `npm -v` shows `11.21` or later |
 | Git, and access to the `govuk-business` organisation on GitHub | To get the code and open pull requests | You can open this repository |
 | An internet connection | The postcode pages call a real service, even locally | |
 
@@ -75,6 +75,7 @@ Your answers are lost each time the website restarts, which is each time you sav
 ## 4. Run the checks
 
 ```sh
+npm run lint
 npm run typecheck
 npm test
 npm run build
@@ -82,13 +83,14 @@ npm run build
 
 | Command | What it does | In Java terms |
 | ------- | ------------ | ------------- |
+| `npm run lint` | Checks the code against the HMPPS rules, including its layout. `npm run lint-fix` corrects the layout for you | Checkstyle or Spotless |
 | `npm run typecheck` | Checks the types in the code and the tests. It reports nothing if all is well | Compiling, without keeping the result |
-| `npm test` | Runs the 187 tests, in about 5 seconds | `./gradlew test` |
+| `npm test` | Runs the tests, in about 10 seconds | `./gradlew test` |
 | `npm run build` | Compiles the TypeScript into JavaScript in the `dist` folder | `./gradlew assemble` |
 
 Two tests are skipped unless a Redis server is running. That is expected.
 
-**Run `npm run typecheck` before you push.** This is the thing most likely to catch you out. `npm run dev` and `npm test` run the code without checking its types, to be quick. So a type error does not stop the website or fail a test. GitHub Actions runs all three commands, and will fail on it.
+**Run `npm run typecheck` before you push.** This is the thing most likely to catch you out. `npm run dev` and `npm test` run the code without checking its types, to be quick. So a type error does not stop the website or fail a test. GitHub Actions runs all four commands, and will fail on it.
 
 ## 5. Use the real things, one at a time
 
@@ -150,10 +152,10 @@ For a real change:
 
 1. **Start from a Jira ticket.** The branch name, every commit message and the pull request title start with its key, for example `FF-206: Send a token to the funding data API`.
 2. **Write the test with the change.** Tests start the real website and use it over HTTP. Copy the nearest existing test.
-3. **Run `npm run typecheck`, `npm test` and `npm run build`** before you push.
+3. **Run `npm run lint`, `npm run typecheck`, `npm test` and `npm run build`** before you push.
 4. **Open a pull request.** It needs the checks to pass and an approval from another member of the team.
 
-There is no code formatter and no linter. Match the code around you: two spaces, single quotes, no semicolons.
+The layout follows the HMPPS rules, as in the Funding admin: two spaces, single quotes, no semicolons, and lines up to 120 characters. Run `npm run lint-fix` and it is done for you. Most editors can do it when you save, with the ESLint extension.
 
 ## When something goes wrong
 
@@ -161,7 +163,8 @@ There is no code formatter and no linter. Match the code around you: two spaces,
 | ------------ | --- | ---------- |
 | `tsx: command not found` or `Cannot find module` as it starts | The libraries are not installed, or `package.json` has changed | Run `npm install` |
 | A postcode page shows "Sorry, there is a problem with the service", and the terminal shows `fetch failed` | Node.js does not trust the department's web filter, or you are offline | See [On a department laptop](#on-a-department-laptop) |
-| `npm install` warns about an unsupported engine | You have a different version of Node.js | Install Node.js 24. See [Installing Node.js](#installing-nodejs) |
+| `npm install` stops with an unsupported engine | You have a different version of Node.js or npm | Install Node.js 26, which comes with a new enough npm. See [Installing Node.js](#installing-nodejs) |
+| `npm install` stops because a package has install scripts | A new package wants to run a script when it is installed | See "Adding a package" in the [README](../README.md#adding-a-package) |
 | `EADDRINUSE` as it starts | Something is already using port 3000, often another copy of the website | Stop it, or run `PORT=3001 npm run dev` |
 | You are sent back to the first question after saving a file | Answers are kept in memory, and the website restarted | Expected. See [Keep your answers between restarts](#keep-your-answers-between-restarts) |
 | The website runs and the tests pass, but GitHub Actions fails | A type error. Running the code does not check types | Run `npm run typecheck` |

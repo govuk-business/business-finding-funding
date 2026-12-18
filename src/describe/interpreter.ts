@@ -76,6 +76,8 @@ export const MAX_QUESTION_LENGTH = 300
 // number such as a phone or account number, or hidden characters. One that
 // has any of these is not used, so text planted in a description cannot
 // reach the page as something to follow or as someone's details.
+// Control characters are what it is looking for.
+// eslint-disable-next-line no-control-regex
 const NOT_IN_A_QUESTION = /https?:|www\.|\/\/|[<>@{}]|[\u0000-\u001F\u007F-\u009F\u202A-\u202E\u2066-\u2069]/i
 
 // A web address written without "http" or "www", such as example.com/claim
@@ -88,46 +90,46 @@ const LOOKS_LIKE_AN_ADDRESS = /[\p{L}\p{N}-]\.\p{L}{2,}|\d{1,3}(\.\d{1,3}){3}/u
 // hyphens, full stops and brackets a phone number can be written with, such
 // as (07700) 900123. Amounts of money are written with commas, and a range
 // of years such as 2027-28 is shorter.
-function hasLongNumber (text: string): boolean {
-  return (text.match(/\d[\d\s().-]*\d/g) ?? []).some((run) => run.replace(/\D/g, '').length >= 8)
+function hasLongNumber(text: string): boolean {
+  return (text.match(/\d[\d\s().-]*\d/g) ?? []).some(run => run.replace(/\D/g, '').length >= 8)
 }
 
-function isObject (value: unknown): value is Record<string, unknown> {
+function isObject(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null
 }
 
 // Checks the shape of what the AI step returned, whatever it is. Throws if
 // it cannot be used at all, so the normal question pages take over. A
 // reading that is missing counts as nothing read.
-export function checkedInterpretation (value: unknown): Interpretation {
-  if (!isObject(value) || typeof value.understood !== 'boolean') throw new LoggableError('The AI step did not return a reading')
+export function checkedInterpretation(value: unknown): Interpretation {
+  if (!isObject(value) || typeof value.understood !== 'boolean')
+    throw new LoggableError('The AI step did not return a reading')
 
   return {
     understood: value.understood,
     reading: isObject(value.reading) ? value.reading : {},
     ...(isObject(value.nextQuestion) && { nextQuestion: value.nextQuestion as unknown as NextQuestion }),
-    ...(value.distress === true && { distress: true })
+    ...(value.distress === true && { distress: true }),
   }
 }
 
 // Puts each answer through the same checks as its question page. An answer
 // that fails is left out, so the visitor is asked that question instead.
 // Nothing the AI step returns is trusted, including its types.
-export function checkedAnswers (reading: Reading): Partial<Answers> {
+export function checkedAnswers(reading: Reading): Partial<Answers> {
   const answers: Record<string, string | string[]> = {}
   if (!isObject(reading)) return answers
 
-  for (const question of QUESTIONS) {
-    if (!READ_FROM_DESCRIPTION.includes(question.answer)) continue
-
+  for (const question of QUESTIONS.filter(item => READ_FROM_DESCRIPTION.includes(item.answer))) {
     const value: unknown = reading[question.answer]
     const list: unknown[] = Array.isArray(value) ? value : [value]
-    const values = [...new Set(list.filter((item): item is string => typeof item === 'string' && item !== ''))]
+    const allText = list.every(item => typeof item === 'string' && item !== '')
+    // Repeated answers are kept once.
+    const values = [...new Set(list)] as string[]
 
-    if (values.length === 0 || values.length !== new Set(list).size) continue
-    if (validate(question, values, {}) !== undefined) continue
-
-    answers[question.answer] = question.multiple ? values : values[0]
+    // Only answers that are all text, and that the question accepts.
+    const usable = allText && values.length > 0 && validate(question, values, {}) === undefined
+    if (usable) answers[question.answer] = question.multiple ? values : values[0]
   }
   return answers
 }
@@ -136,18 +138,25 @@ export function checkedAnswers (reading: Reading): Partial<Answers> {
 // of plain text. It must be short, hold nothing a question never needs, and
 // be about an answer that applies and is still missing, so the AI step
 // cannot ask about anything else.
-export function usableQuestion (next: unknown, answers: Answers): string | undefined {
+export function usableQuestion(next: unknown, answers: Answers): string | undefined {
   if (!isObject(next)) return undefined
 
   const { about, question } = next
   if (typeof question !== 'string' || !Array.isArray(about)) return undefined
 
   const text = question.replace(/\s+/g, ' ').trim()
-  if (text === '' || text.length > MAX_QUESTION_LENGTH || NOT_IN_A_QUESTION.test(text) || LOOKS_LIKE_AN_ADDRESS.test(text) || hasLongNumber(text)) return undefined
+  if (
+    text === '' ||
+    text.length > MAX_QUESTION_LENGTH ||
+    NOT_IN_A_QUESTION.test(text) ||
+    LOOKS_LIKE_AN_ADDRESS.test(text) ||
+    hasLongNumber(text)
+  )
+    return undefined
 
-  const missing = QUESTIONS
-    .filter((item) => READ_FROM_DESCRIPTION.includes(item.answer) && needsAnswer(item.path, answers))
-    .map((item): string => item.answer)
+  const missing = QUESTIONS.filter(
+    item => READ_FROM_DESCRIPTION.includes(item.answer) && needsAnswer(item.path, answers),
+  ).map((item): string => item.answer)
 
-  return about.some((item) => missing.includes(item)) ? text : undefined
+  return about.some(item => missing.includes(item)) ? text : undefined
 }

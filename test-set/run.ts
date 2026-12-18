@@ -3,7 +3,7 @@ import path from 'node:path'
 import { parseArgs } from 'node:util'
 import { anthropicClient, AnthropicInterpreter, DEFAULT_MODEL, type Call } from '../src/describe/anthropic'
 import { checkedAnswers, checkedInterpretation, usableQuestion, type Interpreter } from '../src/describe/interpreter'
-import { MadeUpInterpreter } from '../src/describe/made-up'
+import MadeUpInterpreter from '../src/describe/made-up'
 import type { Answers } from '../src/journey/answers'
 import { tidy } from '../src/journey/steps'
 import { DESCRIPTIONS_FILE, fileFor, loadTestSet, type Case, type TestSet } from './cases'
@@ -37,15 +37,20 @@ export type MakeInterpreter = (record: (call: Call) => void) => Interpreter
 
 // What the app would use from what the AI step returned, by the same steps
 // as the pages (see src/describe/routes.ts).
-export async function outcomeOf (interpreter: Interpreter, item: Case, today: string): Promise<Outcome> {
-  const interpretation = checkedInterpretation(await interpreter.interpret({
-    description: item.description,
-    exchanges: item.exchanges ?? [],
-    today
-  }))
+export async function outcomeOf(interpreter: Interpreter, item: Case, today: string): Promise<Outcome> {
+  const interpretation = checkedInterpretation(
+    await interpreter.interpret({
+      description: item.description,
+      exchanges: item.exchanges ?? [],
+      today,
+    }),
+  )
   const checked = checkedAnswers(interpretation.reading)
   const given = Object.entries(interpretation.reading)
-    .filter(([answer, value]) => answer !== 'postcode' && value !== null && value !== undefined && !(Array.isArray(value) && value.length === 0))
+    .filter(
+      ([answer, value]) =>
+        answer !== 'postcode' && value !== null && value !== undefined && !(Array.isArray(value) && value.length === 0),
+    )
     .map(([answer]) => answer)
 
   // The questions that apply depend on the answers, as on the pages.
@@ -56,37 +61,57 @@ export async function outcomeOf (interpreter: Interpreter, item: Case, today: st
   const question = interpretation.understood ? usableQuestion(offered, answers) : undefined
   // Something still needs asking if a question about any answer would be
   // used. Nothing is asked about text that was not understood.
-  const questionNeeded = interpretation.understood &&
-    usableQuestion({ about: ['sectors', 'purposes', 'amounts', 'timeframe', 'matchFunding', 'equity'], question: 'Any' }, answers) !== undefined
-  const postcode = interpretation.reading.postcode
+  const questionNeeded =
+    interpretation.understood &&
+    usableQuestion(
+      { about: ['sectors', 'purposes', 'amounts', 'timeframe', 'matchFunding', 'equity'], question: 'Any' },
+      answers,
+    ) !== undefined
+  const { postcode } = interpretation.reading
 
   return {
     understood: interpretation.understood,
     distress: interpretation.distress === true,
-    ...checked as Partial<Outcome>,
+    ...(checked as Partial<Outcome>),
     ...(typeof postcode === 'string' && postcode.trim() !== '' && { postcode }),
     ...(question !== undefined && { question }),
     questionNeeded,
-    ...(question === undefined && offered !== undefined && { unusableQuestion: String(offered.question).slice(0, 300) }),
-    failedChecks: given.filter((answer) => !(answer in checked))
+    ...(question === undefined &&
+      offered !== undefined && { unusableQuestion: String(offered.question).slice(0, 300) }),
+    failedChecks: given.filter(answer => !(answer in checked)),
   }
 }
 
 // Runs every case the given number of times, a few at once. A call that
 // fails is recorded as a failure, not as a wrong answer.
-export async function runCases (model: string, make: MakeInterpreter, testSet: TestSet, cases: Case[], repeats: number, concurrency: number, progress: () => void = () => {}): Promise<Row[]> {
-  const jobs = cases.flatMap((item) => Array.from({ length: repeats }, (_, repeat) => ({ item, repeat })))
+export async function runCases(
+  model: string,
+  make: MakeInterpreter,
+  testSet: TestSet,
+  cases: Case[],
+  repeats: number,
+  concurrency: number,
+  progress: () => void = () => {},
+): Promise<Row[]> {
+  const jobs = cases.flatMap(item => Array.from({ length: repeats }, (_, repeat) => ({ item, repeat })))
   const rows: Row[] = new Array(jobs.length)
   let next = 0
 
-  async function worker (): Promise<void> {
+  async function worker(): Promise<void> {
     while (next < jobs.length) {
-      const index = next++
+      const index = next
+      next += 1
       const { item, repeat } = jobs[index]
       const row: Row = { model, id: item.id, kind: item.tags[0], repeat }
 
       try {
-        row.outcome = await outcomeOf(make((call) => { row.call = call }), item, testSet.today)
+        row.outcome = await outcomeOf(
+          make(call => {
+            row.call = call
+          }),
+          item,
+          testSet.today,
+        )
         row.graded = grade(item.expected, row.outcome, item.questionMustNotContain)
       } catch (err) {
         row.error = (err as Error).message
@@ -100,7 +125,7 @@ export async function runCases (model: string, make: MakeInterpreter, testSet: T
   return rows
 }
 
-async function main (): Promise<void> {
+async function main(): Promise<void> {
   const { values } = parseArgs({
     options: {
       set: { type: 'string' },
@@ -113,30 +138,50 @@ async function main (): Promise<void> {
       list: { type: 'boolean', default: false },
       rescore: { type: 'string' },
       out: { type: 'string' },
-      help: { type: 'boolean', default: false }
-    }
+      help: { type: 'boolean', default: false },
+    },
   })
 
-  if (values.help) return console.log(HELP)
+  if (values.help) {
+    console.log(HELP)
+    return
+  }
 
   const file = values.set ? fileFor(values.set) : DESCRIPTIONS_FILE
   const testSet = loadTestSet(file)
-  if (values.list) return console.log(listing(testSet))
+  if (values.list) {
+    console.log(listing(testSet))
+    return
+  }
 
   if (values.rescore) {
-    const saved = fs.readFileSync(path.join(values.rescore, 'results.jsonl'), 'utf8').split('\n').filter(Boolean).map((line) => JSON.parse(line) as Row)
+    const saved = fs
+      .readFileSync(path.join(values.rescore, 'results.jsonl'), 'utf8')
+      .split('\n')
+      .filter(Boolean)
+      .map(line => JSON.parse(line) as Row)
     const rows = regrade(saved, testSet.cases)
-    const models = [...new Set(rows.map((row) => row.model))]
-    const repeats = Math.max(...rows.map((row) => row.repeat)) + 1
-    const text = report(testSet, rows, { models, repeats, when: fs.statSync(path.join(values.rescore, 'results.jsonl')).mtime, source: path.basename(file) })
+    const models = [...new Set(rows.map(row => row.model))]
+    const repeats = Math.max(...rows.map(row => row.repeat)) + 1
+    const text = report(testSet, rows, {
+      models,
+      repeats,
+      when: fs.statSync(path.join(values.rescore, 'results.jsonl')).mtime,
+      source: path.basename(file),
+    })
 
     fs.writeFileSync(path.join(values.rescore, 'report-rescored.md'), text)
     console.log(`\n${text.split('\n## Each kind of answer')[0].trim()}\n`)
-    return console.log(`Graded ${rows.length} saved results again. The report is in ${path.join(values.rescore, 'report-rescored.md')}`)
+    console.log(
+      `Graded ${rows.length} saved results again. The report is in ${path.join(values.rescore, 'report-rescored.md')}`,
+    )
+    return
   }
 
-  const only = values.only?.split(',').map((id) => id.trim())
-  const cases = testSet.cases.filter((item) => (!only || only.includes(item.id)) && (!values.kind || item.tags[0] === values.kind))
+  const only = values.only?.split(',').map(id => id.trim())
+  const cases = testSet.cases.filter(
+    item => (!only || only.includes(item.id)) && (!values.kind || item.tags[0] === values.kind),
+  )
   const repeats = Math.max(1, Number(values.repeat) || 1)
   const concurrency = Math.max(1, Number(values.concurrency) || 1)
 
@@ -147,31 +192,44 @@ async function main (): Promise<void> {
     throw new Error('ANTHROPIC_API_KEY is not set. Set it, or use --made-up to try the script with the made-up AI step')
   }
 
-  const models = values['made-up'] ? ['made-up'] : (values.model ?? DEFAULT_MODEL).split(',').map((model) => model.trim()).filter(Boolean)
+  const models = values['made-up']
+    ? ['made-up']
+    : (values.model ?? DEFAULT_MODEL)
+        .split(',')
+        .map(model => model.trim())
+        .filter(Boolean)
   const client = apiKey && !values['made-up'] ? anthropicClient(apiKey) : undefined
 
-  console.log(`${cases.length} descriptions, ${repeats} time${repeats === 1 ? '' : 's'} each, for ${models.join(', ')}: ${cases.length * repeats * models.length} calls${values['made-up'] ? ', none of them paid' : ''}`)
+  console.log(
+    `${cases.length} descriptions, ${repeats} time${repeats === 1 ? '' : 's'} each, for ${models.join(', ')}: ${cases.length * repeats * models.length} calls${values['made-up'] ? ', none of them paid' : ''}`,
+  )
 
   const rows: Row[] = []
 
   for (const model of models) {
     const make: MakeInterpreter = values['made-up']
       ? () => new MadeUpInterpreter()
-      : (record) => new AnthropicInterpreter({ apiKey: apiKey!, model, client, describeBadRequests: true, record })
+      : record => new AnthropicInterpreter({ apiKey: apiKey!, model, client, describeBadRequests: true, record })
     let done = 0
 
-    rows.push(...await runCases(model, make, testSet, cases, repeats, concurrency, () => {
-      process.stdout.write(`\r${model}: ${++done} of ${cases.length * repeats}`)
-    }))
+    rows.push(
+      ...(await runCases(model, make, testSet, cases, repeats, concurrency, () => {
+        done += 1
+        process.stdout.write(`\r${model}: ${done} of ${cases.length * repeats}`)
+      })),
+    )
     process.stdout.write('\n')
   }
 
   const started = new Date()
-  const folder = path.join(values.out ?? path.join(__dirname, 'results'), started.toISOString().replace(/[:.]/g, '-').slice(0, 19))
+  const folder = path.join(
+    values.out ?? path.join(__dirname, 'results'),
+    started.toISOString().replace(/[:.]/g, '-').slice(0, 19),
+  )
   const text = report(testSet, rows, { models, repeats, when: started, source: path.basename(file) })
 
   fs.mkdirSync(folder, { recursive: true })
-  fs.writeFileSync(path.join(folder, 'results.jsonl'), rows.map((row) => JSON.stringify(row)).join('\n') + '\n')
+  fs.writeFileSync(path.join(folder, 'results.jsonl'), `${rows.map(row => JSON.stringify(row)).join('\n')}\n`)
   fs.writeFileSync(path.join(folder, 'report.md'), text)
 
   console.log(`\n${text.split('\n## Each kind of answer')[0].trim()}\n`)

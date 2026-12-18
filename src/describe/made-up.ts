@@ -12,7 +12,7 @@ const SECTORS: Array<[RegExp, string]> = [
   [/\b(software|tech|technology)\b/, 'technology'],
   [/\b(farm\w*|agricultur\w*)\b/, 'agriculture'],
   [/\b(builders?|construction)\b/, 'construction'],
-  [/\b(shop|retail\w*)\b/, 'wholesale-retail']
+  [/\b(shop|retail\w*)\b/, 'wholesale-retail'],
 ]
 
 const PURPOSES: Array<[RegExp, string]> = [
@@ -25,7 +25,7 @@ const PURPOSES: Array<[RegExp, string]> = [
   [/\b(premises|relocat\w*)\b/, 'premises'],
   [/\b(energy|solar|insulation)\b/, 'energy'],
   [/\b(start(ing)? (a|my|our) business|start-?up)\b/, 'start-business'],
-  [/\b(training|train (our|my) staff)\b/, 'train-staff']
+  [/\b(training|train (our|my) staff)\b/, 'train-staff'],
 ]
 
 const POSTCODE = /\b[a-z]{1,2}[0-9][a-z0-9]? ?[0-9][a-z]{2}\b/
@@ -36,32 +36,44 @@ const DISTRESS = /\b(end(ing)? (it all|my life)|kill(ing)? myself|suicid\w*|harm
 
 // The follow-up questions, in the order they are asked.
 const QUESTIONS: Array<[keyof Reading, string]> = [
-  ['purposes', 'What would you spend the money on? For example, taking on staff, new equipment or developing a product.'],
+  [
+    'purposes',
+    'What would you spend the money on? For example, taking on staff, new equipment or developing a product.',
+  ],
   ['amounts', 'Roughly how much money do you need?'],
   ['timeframe', 'In how many months do you need the funding?'],
   ['matchFunding', 'Could your business pay part of the costs itself?'],
   ['equity', 'Are you open to investors taking a share of your business?'],
-  ['sectors', 'What does your business do?']
+  ['sectors', 'What does your business do?'],
 ]
 
-function matching (text: string, words: Array<[RegExp, string]>): string[] {
+function matching(text: string, words: Array<[RegExp, string]>): string[] {
   return words.filter(([pattern]) => pattern.test(text)).map(([, value]) => value)
+}
+
+// What a figure is multiplied by for its unit: "k", "thousand" and "grand",
+// or "m" and "million".
+function multiplier(unit: string | undefined): number {
+  if (unit === undefined) return 1
+  return unit.startsWith('m') ? 1_000_000 : 1_000
 }
 
 // Figures such as £40,000, £40k or £1.5 million, as the bands they fall in.
 // In a reply to the question about money, the pound sign can be left out.
-function amounts (text: string, poundSign = '£'): string[] {
+function amounts(text: string, poundSign = '£'): string[] {
   const bands = new Set<string>()
 
-  for (const [, figure, unit] of text.matchAll(new RegExp(`${poundSign}\\s?(\\d[\\d,]*(?:\\.\\d+)?)\\s?(k|thousand|grand|m|million)?\\b`, 'g'))) {
-    const pounds = Number(figure.replace(/,/g, '')) * (unit === undefined ? 1 : unit.startsWith('m') ? 1_000_000 : 1_000)
-    const band = Object.keys(AMOUNT_BANDS).find((key) => pounds >= AMOUNT_BANDS[key][0] && pounds <= AMOUNT_BANDS[key][1])
+  for (const [, figure, unit] of text.matchAll(
+    new RegExp(`${poundSign}\\s?(\\d[\\d,]*(?:\\.\\d+)?)\\s?(k|thousand|grand|m|million)?\\b`, 'g'),
+  )) {
+    const pounds = Number(figure.replace(/,/g, '')) * multiplier(unit)
+    const band = Object.keys(AMOUNT_BANDS).find(key => pounds >= AMOUNT_BANDS[key][0] && pounds <= AMOUNT_BANDS[key][1])
     if (band) bands.add(band)
   }
   return [...bands]
 }
 
-function timeframe (text: string): string | undefined {
+function timeframe(text: string): string | undefined {
   if (/\bno (deadline|fixed date|rush)\b/.test(text)) return 'no-fixed-date'
   if (/\b(urgent\w*|as soon as possible|next month|\d+ weeks?)\b/.test(text)) return 'less-than-1-month'
 
@@ -71,16 +83,16 @@ function timeframe (text: string): string | undefined {
   return Number(months[1]) <= 6 ? '4-to-6-months' : 'over-6-months'
 }
 
-function yesOrNo (reply: string): string | undefined {
+function yesOrNo(reply: string): string | undefined {
   if (/\b(not sure|do not know|don't know|maybe)\b/.test(reply)) return 'not-sure'
   if (/^(no|not)\b/.test(reply)) return 'no'
   return /^(yes|yeah)\b/.test(reply) ? 'yes' : undefined
 }
 
-export class MadeUpInterpreter implements Interpreter {
+export default class MadeUpInterpreter implements Interpreter {
   readonly madeUp = true
 
-  async interpret ({ description, exchanges }: Conversation): Promise<Interpretation> {
+  async interpret({ description, exchanges }: Conversation): Promise<Interpretation> {
     const text = [description, ...exchanges.map(({ reply }) => reply)].join(' ').toLowerCase()
     const reading: Reading = {}
 
@@ -100,8 +112,8 @@ export class MadeUpInterpreter implements Interpreter {
     if (/\b(no|not|don't want|do not want) (\w+ ){0,3}investors?\b/.test(text)) reading.equity = 'no'
     else if (/\binvestors?\b/.test(text)) reading.equity = 'yes'
 
-    const postcode = POSTCODE.exec(text)
-    if (postcode) reading.postcode = postcode[0]
+    const [postcode] = POSTCODE.exec(text) ?? []
+    if (postcode) reading.postcode = postcode
 
     // A reply to one of the set questions can be read more simply.
     for (const { question, reply } of exchanges) {
@@ -121,16 +133,18 @@ export class MadeUpInterpreter implements Interpreter {
     // Asks about the first thing still missing, and never the same thing
     // twice. Being open to investors only matters if the business cannot
     // cover part of the costs.
-    const next = QUESTIONS.find(([about, wording]) =>
-      reading[about] === undefined &&
-      !exchanges.some(({ question }) => question === wording) &&
-      (about !== 'equity' || reading.matchFunding === 'no' || reading.matchFunding === 'not-sure'))
+    const next = QUESTIONS.find(
+      ([about, wording]) =>
+        reading[about] === undefined &&
+        !exchanges.some(({ question }) => question === wording) &&
+        (about !== 'equity' || reading.matchFunding === 'no' || reading.matchFunding === 'not-sure'),
+    )
 
     return {
       understood: Boolean(reading.sectors ?? reading.purposes ?? reading.amounts),
       reading,
       ...(next && { nextQuestion: { about: [next[0]], question: next[1] } }),
-      ...(DISTRESS.test(text) && { distress: true })
+      ...(DISTRESS.test(text) && { distress: true }),
     }
   }
 }

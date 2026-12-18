@@ -1,3 +1,6 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
+// A log line is JSON of any shape, and the tests read its fields by name.
+
 import assert from 'node:assert/strict'
 import { after, afterEach, before, beforeEach, test } from 'node:test'
 import { FundingApi } from '../src/funding/source'
@@ -28,7 +31,9 @@ beforeEach(() => {
   setLogFormat('json')
   lines = []
   original = { log: console.log, warn: console.warn, error: console.error }
-  const capture = (...args: unknown[]): void => { lines.push(args.map(String).join(' ')) }
+  const capture = (...args: unknown[]): void => {
+    lines.push(args.map(String).join(' '))
+  }
   Object.assign(console, { log: capture, warn: capture, error: capture })
 })
 
@@ -40,35 +45,42 @@ afterEach(() => {
 // The request log's lines. A line is written just after the response is
 // sent, so wait for as many as are expected, for up to two seconds. When none
 // are expected, give them half a second to arrive before looking.
-async function requestLines (expected = 1): Promise<Array<Record<string, any>>> {
-  const found = (): Array<Record<string, any>> => lines.map((line) => JSON.parse(line)).filter((line) => line.url !== undefined)
+async function requestLines(expected = 1): Promise<Array<Record<string, any>>> {
+  const found = (): Array<Record<string, any>> =>
+    lines.map(line => JSON.parse(line)).filter(line => line.url !== undefined)
   const deadline = Date.now() + (expected === 0 ? 500 : 2000)
   while (Date.now() < deadline && (expected === 0 || found().length < expected)) {
-    await new Promise((resolve) => setTimeout(resolve, 20))
+    await new Promise(resolve => {
+      setTimeout(resolve, 20)
+    })
   }
   return found()
 }
 
 // Reads the whole response, so the app has finished with the request before
 // the test looks at the logs.
-async function get (path: string, headers: Record<string, string> = {}, base = server.baseUrl): Promise<Response> {
+async function get(path: string, headers: Record<string, string> = {}, base = server.baseUrl): Promise<Response> {
   const res = await fetch(`${base}${path}`, { headers, redirect: 'manual' })
   await res.arrayBuffer()
   return res
 }
 
-function parsed (): Array<Record<string, any>> {
-  return lines.map((line) => JSON.parse(line))
+function parsed(): Array<Record<string, any>> {
+  return lines.map(line => JSON.parse(line))
 }
 
 // Waits, for up to two seconds, for the request log line that matches.
-async function requestLineWhere (matches: (line: Record<string, any>) => boolean): Promise<Record<string, any> | undefined> {
+async function requestLineWhere(
+  matches: (line: Record<string, any>) => boolean,
+): Promise<Record<string, any> | undefined> {
   const deadline = Date.now() + 2000
-  let found: Record<string, any> | undefined
-  while ((found = parsed().find((line) => line.url !== undefined && matches(line))) === undefined && Date.now() < deadline) {
-    await new Promise((resolve) => setTimeout(resolve, 20))
+  for (;;) {
+    const found = parsed().find(line => line.url !== undefined && matches(line))
+    if (found !== undefined || Date.now() >= deadline) return found
+    await new Promise(resolve => {
+      setTimeout(resolve, 20)
+    })
   }
-  return found
 }
 
 test('each page request is logged as one JSON line, with its identifier', async () => {
@@ -149,12 +161,12 @@ test('other lines logged during a request carry its identifier', async () => {
   const res = await fetch(`${server.baseUrl}/business-name`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'X-Request-Id': 'too-many-fields' },
-    body: fields
+    body: fields,
   })
   await res.arrayBuffer()
 
   await requestLines()
-  const warning = lines.map((line) => JSON.parse(line)).find((line) => line.log.level === 'WARN')
+  const warning = lines.map(line => JSON.parse(line)).find(line => line.log.level === 'WARN')
   assert.equal(warning?.message, 'A request could not be read: 413 parameters.too.many')
   assert.equal(warning?.http.request.id, 'too-many-fields')
 })
@@ -176,7 +188,9 @@ test('requests are not logged in the text format, which is used locally', async 
   setLogFormat('text')
   await get('/')
 
-  await new Promise((resolve) => setTimeout(resolve, 200))
+  await new Promise(resolve => {
+    setTimeout(resolve, 200)
+  })
   assert.deepEqual(lines, [])
 })
 
@@ -190,7 +204,9 @@ test('logs are JSON in production and text otherwise, unless LOG_FORMAT says', (
 
 test('files and health checks are logged when they fail, without the address', async () => {
   class UnreachableRedis extends MemoryStore {
-    async check (): Promise<void> { throw new Error('Redis cannot be reached') }
+    async check(): Promise<void> {
+      throw new Error('Redis cannot be reached')
+    }
   }
   const failing = await startServer({}, { sessions: new UnreachableRedis() })
   try {
@@ -222,7 +238,7 @@ test('the results page passes its request identifier to the funding data API', a
     await res.arrayBuffer()
 
     assert.equal(res.status, 200)
-    const results = await requestLineWhere((line) => line.url.path === '/results')
+    const results = await requestLineWhere(line => line.url.path === '/results')
     assert.ok(results)
     assert.deepEqual(sent, [results.http.request.id])
   } finally {
@@ -232,7 +248,9 @@ test('the results page passes its request identifier to the funding data API', a
 
 test('a request the visitor gives up on is logged as aborted, without a status', async () => {
   const slowFetch = (async () => {
-    await new Promise((resolve) => setTimeout(resolve, 300))
+    await new Promise(resolve => {
+      setTimeout(resolve, 300)
+    })
     return Response.json(loadFunding())
   }) as unknown as typeof fetch
   const slow = await startServer({}, { funding: new FundingApi('http://api.test', undefined, slowFetch) })
@@ -243,30 +261,40 @@ test('a request the visitor gives up on is logged as aborted, without a status',
     const controller = new AbortController()
     const request = fetch(`${slow.baseUrl}/results`, {
       headers: { 'X-Request-Id': 'gave-up', Cookie: b.cookieHeader() },
-      signal: controller.signal
+      signal: controller.signal,
     }).catch(() => undefined)
-    setTimeout(() => { controller.abort() }, 100)
+    setTimeout(() => {
+      controller.abort()
+    }, 100)
     await request
 
-    const line = await requestLineWhere((l) => l.http.request.id === 'gave-up')
+    const line = await requestLineWhere(l => l.http.request.id === 'gave-up')
     assert.ok(line)
     assert.equal(line.url.path, '/results')
     assert.equal(line.event.outcome, 'unknown')
     assert.equal(line.http.response?.status_code, undefined)
     assert.match(line.message, /^GET \/results aborted in \d+ ms$/)
   } finally {
-    await new Promise((resolve) => setTimeout(resolve, 400))
+    await new Promise(resolve => {
+      setTimeout(resolve, 400)
+    })
     slow.close()
   }
 })
 
 test('an email that cannot be sent is logged by its status and error codes, not what Notify said', async () => {
-  const failing = (error: Error): Notify => ({ sendEmail: async () => { throw error } })
-  const quoting = new NotifyError(500, [{ error: 'BadRequestError', message: 'ZEBRAFINCH name@example.com is not valid' }])
+  const failing = (error: Error): Notify => ({
+    sendEmail: async () => {
+      throw error
+    },
+  })
+  const quoting = new NotifyError(500, [
+    { error: 'BadRequestError', message: 'ZEBRAFINCH name@example.com is not valid' },
+  ])
 
   for (const [notify, expected] of [
     [failing(quoting), 'GOV.UK Notify returned 500: BadRequestError'],
-    [missingNotify, 'NOTIFY_API_KEY is not set']
+    [missingNotify, 'NOTIFY_API_KEY is not set'],
   ] as const) {
     const broken = await startServer({}, { notify })
     try {
@@ -279,7 +307,9 @@ test('an email that cannot be sent is logged by its status and error codes, not 
       assert.equal(res.status, 503)
       await requestLines(1)
       // The first line of each: an error is followed by where in the code it happened.
-      const errors = parsed().filter((line) => line.log.level === 'ERROR').map((line) => line.message.split('\n')[0])
+      const errors = parsed()
+        .filter(line => line.log.level === 'ERROR')
+        .map(line => line.message.split('\n')[0])
       assert.deepEqual(errors, [expected])
       assert.ok(!lines.join('\n').includes('ZEBRAFINCH'))
       assert.ok(!lines.join('\n').includes('name@example.com'))

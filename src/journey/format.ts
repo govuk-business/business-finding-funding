@@ -10,26 +10,29 @@ const STATUSES: Record<string, string> = {
   registered: 'Registered',
   removed: 'Removed',
   closed: 'Closed',
-  open: 'Open'
+  open: 'Open',
 }
 
-export function companyStatus (status: string): string {
+export function companyStatus(status: string): string {
   return STATUSES[status] ?? status.charAt(0).toUpperCase() + status.slice(1).replace(/-/g, ' ')
 }
 
 // For example "23 July 2001".
-export function formatDate (isoDate: string): string {
+export function formatDate(isoDate: string): string {
   return new Date(`${isoDate}T00:00:00Z`).toLocaleDateString('en-GB', {
-    day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC'
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+    timeZone: 'UTC',
   })
 }
 
-function plural (count: number, word: string): string {
+function plural(count: number, word: string): string {
   return `${count} ${word}${count === 1 ? '' : 's'}`
 }
 
 // How long since the company was incorporated, for example "25 years, 3 months".
-export function tradingHistory (incorporatedOn: string, today = new Date()): string {
+export function tradingHistory(incorporatedOn: string, today = new Date()): string {
   const start = new Date(`${incorporatedOn}T00:00:00Z`)
   let months = (today.getUTCFullYear() - start.getUTCFullYear()) * 12 + today.getUTCMonth() - start.getUTCMonth()
   if (today.getUTCDate() < start.getUTCDate()) months -= 1
@@ -42,11 +45,11 @@ export function tradingHistory (incorporatedOn: string, today = new Date()): str
   return parts.join(', ')
 }
 
-export function escapeHtml (value: string): string {
-  return value.replace(/[&<>"']/g, (char) => `&#${char.charCodeAt(0)};`)
+export function escapeHtml(value: string): string {
+  return value.replace(/[&<>"']/g, char => `&#${char.charCodeAt(0)};`)
 }
 
 // Joins lines, such as an address, with line breaks for a summary list.
-export function linesHtml (lines: string[]): string {
+export function linesHtml(lines: string[]): string {
   return lines.map(escapeHtml).join('<br>')
 }

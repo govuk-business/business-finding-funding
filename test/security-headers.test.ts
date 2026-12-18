@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
 import { after, before, test } from 'node:test'
-import { MadeUpInterpreter } from '../src/describe/made-up'
+import MadeUpInterpreter from '../src/describe/made-up'
 import { answerEverything, Browser, startServer, type TestServer } from './helpers'
 
 let server: TestServer
@@ -16,7 +16,7 @@ after(() => {
 })
 
 // The nonce the content security policy allows scripts with.
-function policyNonce (res: Response): string {
+function policyNonce(res: Response): string {
   const policy = res.headers.get('content-security-policy') ?? ''
   const nonce = /script-src 'self' 'nonce-([0-9a-f]{32})'/.exec(policy)?.[1]
   assert.ok(nonce, `no script nonce in: ${policy}`)
@@ -31,14 +31,18 @@ const EVENT_HANDLER = /\son[a-z]+\s*=/i
 
 // Checks that every script and style element on the page has the response's
 // nonce, and that the page has nothing else the policy would block.
-async function assertOnlyAllowedScripts (res: Response, page: string): Promise<void> {
+async function assertOnlyAllowedScripts(res: Response, page: string): Promise<void> {
   const nonce = policyNonce(res)
   const body = await res.text()
   const scripts = body.match(/<(script|style)\b[^>]*>/gi) ?? []
 
   assert.ok(scripts.length >= 2, `${page}: expected the GOV.UK Frontend scripts`)
   for (const script of scripts) {
-    assert.match(script, new RegExp(`\\snonce\\s*=\\s*["']?${nonce}["']?[\\s>]`, 'i'), `${page}: ${script} has no nonce`)
+    assert.match(
+      script,
+      new RegExp(`\\snonce\\s*=\\s*["']?${nonce}["']?[\\s>]`, 'i'),
+      `${page}: ${script} has no nonce`,
+    )
   }
   assert.doesNotMatch(body, STYLE_ATTRIBUTE, `${page} has a style attribute`)
   assert.doesNotMatch(body, EVENT_HANDLER, `${page} has an event handler attribute`)
@@ -46,14 +50,15 @@ async function assertOnlyAllowedScripts (res: Response, page: string): Promise<v
 
 // Every template in views/, including those for error pages and pages the
 // tests do not reach, so a new one cannot add something the policy blocks.
-function templates (dir = path.join(__dirname, '..', 'views')): string[] {
-  return fs.readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+function templates(dir = path.join(__dirname, '..', 'views')): string[] {
+  return fs.readdirSync(dir, { withFileTypes: true }).flatMap(entry => {
     const file = path.join(dir, entry.name)
-    return entry.isDirectory() ? templates(file) : file.endsWith('.njk') ? [file] : []
+    if (entry.isDirectory()) return templates(file)
+    return file.endsWith('.njk') ? [file] : []
   })
 }
 
-test('pages send a content security policy that only allows the website\'s own files', async () => {
+test("pages send a content security policy that only allows the website's own files", async () => {
   const res = await fetch(`${server.baseUrl}/`)
   const policy = res.headers.get('content-security-policy') ?? ''
 
@@ -63,7 +68,7 @@ test('pages send a content security policy that only allows the website\'s own f
     "form-action 'self'",
     "frame-ancestors 'none'",
     "object-src 'none'",
-    "script-src-attr 'none'"
+    "script-src-attr 'none'",
   ]) {
     assert.ok(policy.includes(directive), `missing ${directive} in: ${policy}`)
   }
@@ -112,7 +117,12 @@ test('in production, browsers are told to use only HTTPS', async () => {
 test('every script on the pages has the nonce, and nothing else would be blocked', async () => {
   const b = new Browser(server.baseUrl)
 
-  for (const [page, status] of [['/', 200], ['/describe', 200], ['/business-name', 200], ['/does-not-exist', 404]] as const) {
+  for (const [page, status] of [
+    ['/', 200],
+    ['/describe', 200],
+    ['/business-name', 200],
+    ['/does-not-exist', 404],
+  ] as const) {
     const res = await b.get(page)
     assert.equal(res.status, status, page)
     await assertOnlyAllowedScripts(res, page)
@@ -163,7 +173,10 @@ test('in production, /robots.txt is answered over plain HTTP and without the pas
   const production = await startServer({ production: true })
 
   try {
-    const res = await fetch(`${production.baseUrl}/robots.txt`, { headers: { 'X-Forwarded-Proto': 'http' }, redirect: 'manual' })
+    const res = await fetch(`${production.baseUrl}/robots.txt`, {
+      headers: { 'X-Forwarded-Proto': 'http' },
+      redirect: 'manual',
+    })
     assert.equal(res.status, 200)
     assert.equal(await res.text(), 'User-agent: *\nDisallow: /\n')
   } finally {
@@ -180,7 +193,7 @@ test('the script that reloads a page with answers on it has the nonce', async ()
   assert.match(await res.text(), new RegExp(`<script nonce="${nonce}">\\s*window\\.addEventListener\\('pageshow'`))
 })
 
-test('the password page\'s scripts have the nonce', async () => {
+test("the password page's scripts have the nonce", async () => {
   const protectedSite = await startServer({ sitePassword: 'test-password' })
 
   try {

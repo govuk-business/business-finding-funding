@@ -25,10 +25,18 @@ test('answers are kept for 24 hours after they were last used', async () => {
 
 // A store that fails, as Redis would if it could not be reached.
 const failing: SessionStore = {
-  get: async () => { throw new Error('connection refused') },
-  set: async () => { throw new Error('connection refused') },
-  delete: async () => { throw new Error('connection refused') },
-  check: async () => { throw new Error('connection refused') }
+  get: async () => {
+    throw new Error('connection refused')
+  },
+  set: async () => {
+    throw new Error('connection refused')
+  },
+  delete: async () => {
+    throw new Error('connection refused')
+  },
+  check: async () => {
+    throw new Error('connection refused')
+  },
 }
 
 test('the health check fails, and the questions show the error page, if answers cannot be kept', async () => {
@@ -37,7 +45,7 @@ test('the health check fails, and the questions show the error page, if answers 
   try {
     const health = await fetch(`${site.baseUrl}/health`)
     assert.equal(health.status, 500)
-    const body = await health.json() as { status: string, components: unknown }
+    const body = (await health.json()) as { status: string; components: unknown }
     assert.equal(body.status, 'DOWN')
     assert.deepEqual(body.components, { redis: { status: 'DOWN' } })
 
@@ -52,7 +60,7 @@ test('the health check fails, and the questions show the error page, if answers 
 })
 
 test('the health check fails at once, rather than waiting, if Redis cannot be reached', async () => {
-  const error = console.error
+  const { error } = console
   console.error = () => {}
   const unreachable = redisStore('redis://127.0.0.1:1')
   const site = await startServer({}, { sessions: unreachable })
@@ -61,7 +69,7 @@ test('the health check fails at once, rather than waiting, if Redis cannot be re
     const started = Date.now()
     const health = await fetch(`${site.baseUrl}/health`)
     assert.equal(health.status, 500)
-    assert.equal((await health.json() as { status: string }).status, 'DOWN')
+    assert.equal(((await health.json()) as { status: string }).status, 'DOWN')
     assert.ok(Date.now() - started < 1000)
   } finally {
     site.close()
@@ -99,11 +107,11 @@ after(async () => {
 
 test('Redis keeps answers for 24 hours after they were last used', { skip }, async () => {
   await redis.set('a', { companySearch: 'example', shortlist: ['start_up_loans_uk'] })
-  assert.ok(await inspect.ttl(`${prefix}a`) > (SESSION_HOURS - 1) * 3600)
+  assert.ok((await inspect.ttl(`${prefix}a`)) > (SESSION_HOURS - 1) * 3600)
 
   await inspect.expire(`${prefix}a`, 60)
   assert.deepEqual(await redis.get('a'), { companySearch: 'example', shortlist: ['start_up_loans_uk'] })
-  assert.ok(await inspect.ttl(`${prefix}a`) > (SESSION_HOURS - 1) * 3600, 'reading the answers keeps them for longer')
+  assert.ok((await inspect.ttl(`${prefix}a`)) > (SESSION_HOURS - 1) * 3600, 'reading the answers keeps them for longer')
 
   assert.equal(await redis.get('no-such-session'), undefined)
   await redis.check()
@@ -126,10 +134,10 @@ test('the questions can be answered with the answers kept in Redis', { skip }, a
     assert.match(await results.text(), /Example Manchester Energy Grant/)
 
     const [id] = (b.cookie('session') ?? '').split('.')
-    const saved = JSON.parse(await inspect.get(`${prefix}${id}`) ?? '{}')
+    const saved = JSON.parse((await inspect.get(`${prefix}${id}`)) ?? '{}')
     assert.equal(saved.company.name, 'EXAMPLE BAKERY LIMITED')
 
-    assert.equal((await (await fetch(`${site.baseUrl}/health`)).json() as { status: string }).status, 'UP')
+    assert.equal(((await (await fetch(`${site.baseUrl}/health`)).json()) as { status: string }).status, 'UP')
   } finally {
     site.close()
   }
