@@ -7,7 +7,7 @@
     <h1 class="govuk-heading-l">{{ title }}</h1>
 
     <p class="govuk-body">We’ll email you a link so you can come back to your funding results and shortlist{% if company %} for <strong>{{ company.name }}</strong>{% endif %}.</p>
-    <p class="govuk-body">The link will work for {{ linkDays }} days. Anyone with the link can see your answers, so do not forward the email.</p>
+    <p class="govuk-body">{% if accessEnds %}The link will only work in this browser, until your access to this test site ends on {{ accessEnds }}.{% else %}The link will work for {{ linkDays }} days.{% endif %} Anyone with the link can see your answers, so do not forward the email.</p>
 
     {{ govukInput({
       label: { text: "Email address", classes: "govuk-label--m" },

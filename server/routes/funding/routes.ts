@@ -1,6 +1,6 @@
-import express, { type Request, type RequestHandler, type Router } from 'express'
+import express, { type Request, type RequestHandler, type Response, type Router } from 'express'
 import { withoutOwnWords } from '../journey/answers'
-import { formatDate } from '../journey/format'
+import { formatDate, formatDateAndTime } from '../journey/format'
 import { CHECK_ANSWERS, canVisit, nextPath } from '../journey/steps'
 import { card, HEADINGS } from './format'
 import { findFunding } from './match'
@@ -9,7 +9,8 @@ import type { FundingType, Scheme } from '../../data/funding/schemes'
 import type { FundingSource } from '../../data/funding/source'
 import { NotifyError, type Notify } from '../../data/notify'
 import { log } from '../../../logger'
-import { LoggableError, loggableWithPlace } from '../../utils/loggable'
+import { loggableWithPlace } from '../../utils/loggable'
+import serviceUrl from '../../utils/serviceUrl'
 
 interface ResultsEmail {
   notify: Notify
@@ -32,10 +33,10 @@ function isEmailAddress(value: string): boolean {
   return value.length <= 320 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)
 }
 
-function serviceUrl(req: Request, { serviceUrl: configured, production }: ResultsEmail): string {
-  if (configured) return configured
-  if (production) throw new LoggableError('SERVICE_URL is not set')
-  return `${req.protocol}://${req.get('host')}`
+// When the access of someone with an access link ends. Their emailed link
+// cannot be used after that, so it lasts no longer.
+function accessEnds(res: Response): string | undefined {
+  return res.locals.accessEnds && formatDateAndTime(res.locals.accessEnds)
 }
 
 function shortlistOf(req: Request): string[] {
@@ -104,6 +105,7 @@ export default function fundingRoutes({ funding, session, resultsEmail }: Fundin
       backLink: '/results',
       company: req.session.answers.company,
       linkDays: LINK_DAYS,
+      accessEnds: accessEnds(res),
     })
   })
 
@@ -119,6 +121,7 @@ export default function fundingRoutes({ funding, session, resultsEmail }: Fundin
         backLink: '/results',
         company: req.session.answers.company,
         linkDays: LINK_DAYS,
+        accessEnds: accessEnds(res),
         value: emailAddress,
         error: { text, href: '#email' },
       })
@@ -129,9 +132,9 @@ export default function fundingRoutes({ funding, session, resultsEmail }: Fundin
       return page('Enter an email address in the correct format, like name@example.com')
 
     try {
-      const expires = linkExpiry()
+      const expires = res.locals.accessEnds ?? linkExpiry()
       const token = encryptAnswers(withoutOwnWords(req.session.answers), resultsEmail.secret ?? '', expires)
-      const expiryDate = formatDate(expires.toISOString().slice(0, 10))
+      const expiryDate = accessEnds(res) ?? formatDate(expires.toISOString().slice(0, 10))
 
       await resultsEmail.notify.sendEmail({
         templateId: resultsEmail.templateId ?? '',
@@ -158,7 +161,11 @@ export default function fundingRoutes({ funding, session, resultsEmail }: Fundin
   router.get('/saved-results/:token', session, async (req, res) => {
     const answers = decryptAnswers(String(req.params.token), resultsEmail.secret ?? '')
 
-    if (!answers) return res.status(404).render('pages/funding/resultsLinkExpired', { linkDays: LINK_DAYS })
+    if (!answers)
+      return res.status(404).render('pages/funding/resultsLinkExpired', {
+        linkDays: LINK_DAYS,
+        accessEnds: accessEnds(res),
+      })
     await req.session.save(answers)
     return res.redirect('/results')
   })

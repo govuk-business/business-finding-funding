@@ -30,7 +30,13 @@ export default function createApp(config: Config, services: Services = createSer
   // password.
   app.use(setUpHealthChecks(config, services.sessions))
   app.use(setUpHttpsRedirect(config.production))
-  app.use(setUpSitePassword({ password: config.sitePassword, production: config.production }))
+  app.use(
+    setUpSitePassword({
+      password: config.sitePassword,
+      production: config.production,
+      accessLinks: services.accessLinks,
+    }),
+  )
   app.use(setUpStaticResources())
 
   app.use(routes(config, services))

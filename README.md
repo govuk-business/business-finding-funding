@@ -45,6 +45,8 @@ This README is the reference for settings, routes, the AI step and deployment.
 | `/save-results` | Emails a link to the results and shortlist. See [Emailing a link to the results](#emailing-a-link-to-the-results) |
 | `/saved-results/*` | Where the emailed link goes. Brings back the answers and shows the results |
 | `/password`   | Asks for the site password                           |
+| `/access-links` | Where the team creates and switches off access links for research. See [Access links for research](#access-links-for-research) |
+| `/access/*`   | Where an access link goes. Open without the password |
 | `/health`     | Health check. Returns `"status": "UP"`, or `"DOWN"` with status 500 if Redis cannot be reached or, in production, `SITE_PASSWORD` is not set. Also gives the build number and commit that are running |
 | `/ping`       | Says the app is running, without checking anything else. For Kubernetes to call |
 | `/info`       | The build number, branch and how long the app has been running |
@@ -68,10 +70,11 @@ The folders are the same as the Funding admin's, which follows the [HMPPS TypeSc
 | `server/errorHandler.ts` | The "Sorry, there is a problem" page, and what is logged about the error |
 | `server/routes/index.ts` | The start page, and the pages from each folder below |
 | `server/routes/start.ts` | The choice of how to start |
+| `server/routes/access/` | The team's page for access links, and the page a link opens |
 | `server/routes/journey/` | The question pages: the order of the questions (`steps.ts`), the questions answered from a list (`questions.ts`), the sectors and how they are suggested from SIC codes (`sectors.ts`), and the routes (`routes.ts`) |
 | `server/routes/describe/` | The pages where a visitor describes their business and answers follow-up questions |
 | `server/routes/funding/` | The results, shortlist and emailed link: which schemes to show (`match.ts`), how they are shown (`format.ts`), the encrypted link (`resultsLink.ts`) and the routes (`routes.ts`) |
-| `server/data/` | The code that calls outside services: Companies House (`companiesHouse.ts`), [postcodes.io](https://postcodes.io/) (`postcodes.ts`) and [GOV.UK Notify](https://www.notifications.service.gov.uk/) (`notify.ts`), and where the visitor's answers are kept: Redis, or memory locally (`sessionStore.ts`) |
+| `server/data/` | The code that calls outside services: Companies House (`companiesHouse.ts`), [postcodes.io](https://postcodes.io/) (`postcodes.ts`) and [GOV.UK Notify](https://www.notifications.service.gov.uk/) (`notify.ts`), and where the visitor's answers (`sessionStore.ts`) and the access links (`accessLinks.ts`) are kept: Redis, or memory locally |
 | `server/data/funding/` | The format of the funding data and the checks on it (`schemes.ts`), and where the schemes come from: the data file or the funding data API (`source.ts`) |
 | `server/data/interpreter/` | The AI step: what it must do and the checks on what it returns (`interpreter.ts`), the instructions given to the model (`prompt.ts`), the call to Anthropic's API (`anthropic.ts`), the limit on calls (`limit.ts`), and a made-up version that looks for key words (`madeUp.ts`) |
 | `server/utils/` | Setting up the page templates, reading cookies, and which errors may have their message logged (`loggable.ts`), so that what a visitor typed never is |
@@ -390,7 +393,7 @@ heroku logs -n 1500 -a govuk-business-finding-funding | grep -o '{.*"url".*}' | 
 
 ## Emailing a link to the results
 
-Visitors can ask for an email with a link back to their results and shortlist. The link holds their answers, encrypted with a key derived from `SESSION_SECRET`, so nothing extra is stored to make it work. Links stop working after 30 days, or if `SESSION_SECRET` changes. The email address is only passed to GOV.UK Notify. If the visitor described their business in their own words, the link holds the answers but not the description or their replies to follow-up questions.
+Visitors can ask for an email with a link back to their results and shortlist. The link holds their answers, encrypted with a key derived from `SESSION_SECRET`, so nothing extra is stored to make it work. Links stop working after 30 days, or if `SESSION_SECRET` changes. For someone using an [access link](#access-links-for-research), they stop when that person's access ends. The email address is only passed to GOV.UK Notify. If the visitor described their business in their own words, the link holds the answers but not the description or their replies to follow-up questions.
 
 To set it up in [GOV.UK Notify](https://www.notifications.service.gov.uk/):
 
@@ -439,15 +442,40 @@ A script or style element written into a page needs `nonce="{{ cspNonce }}"`, or
 
 ## Password protection
 
-All pages ask for a single shared password, except `/health`, `/ping`, `/info`, `/robots.txt` and `/assets/*`. None of those shows anything secret. Once someone enters it, a cookie keeps them signed in for 7 days.
+All pages ask for the team's shared password, except `/health`, `/ping`, `/info`, `/robots.txt`, `/assets/*` and `/access/*`. None of those shows anything secret. Do not give the password to anyone outside the team: give them an [access link](#access-links-for-research) instead. Once someone enters it, a cookie keeps them signed in for 7 days.
 
 The password is set by the `SITE_PASSWORD` environment variable. It is not stored in this repository.
 
-- On Heroku, set it under **Settings > Config Vars**. Changing it restarts the app and signs everyone out.
+- On Heroku, set it under **Settings > Config Vars**. Changing it restarts the app and signs the whole team out. It does not end the access of someone with an access link.
+- One IP address can make 20 attempts at the password in 15 minutes, right or wrong. The count is kept in the app's memory.
 - If `SITE_PASSWORD` is missing in production, the site shows an error instead of opening up.
 - If it is missing when running locally, password protection is turned off.
 
 In production, plain HTTP requests are redirected to HTTPS.
+
+## Access links for research
+
+An access link lets someone taking part in user research use the site without the password.
+
+To create one, sign in with the password and select **Access links for research (team only)** at the bottom of any page, or go to `/access-links`. Choose:
+
+- a label, such as "Session 3". Do not use the person's name
+- how long the link can be used to sign in: 1, 3 or 7 days
+- how many times it can be used to sign in, from 1 to 50. Someone who changes device uses it a second time
+
+Copy the link straight away. Only a fingerprint of it is kept, so it cannot be shown again.
+
+The person opens the link and presses **Start**. They can then use the site for 2 hours, even if the link expires in that time. Only pressing Start counts as a sign-in, because email and chat services can open links by themselves to check them. When their access ends, a page says so.
+
+On a laptop that several people use one after the other, create a link for each person. Each new link clears the last person's answers. Pressing **Start** also signs the team out in that browser, so the person does not get the team's access.
+
+To switch off a link, use **Switch off** next to it on the same page. This also ends the access of anyone who has used it, straight away.
+
+Someone with an access link cannot see or create other links. If they ask for a link to their results by email, it lasts only until their access ends.
+
+Links are kept in Redis, or in memory when running locally without it. Redis deletes each one about 2 hours after it expires. The code in a link is not written to the app's logs, but Heroku's router logs the address of every request, so it is in Heroku's logs.
+
+The code is in `server/data/accessLinks.ts`, `server/routes/access/` and `server/middleware/setUpSitePassword.ts`.
 
 ## Run it locally
 

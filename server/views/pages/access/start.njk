@@ -1,0 +1,15 @@
+{% extends "partials/journeyLayout.njk" %}
+
+{% set title = "Take part in our research" %}
+
+{% block page %}
+  <h1 class="govuk-heading-l">{{ title }}</h1>
+
+  <p class="govuk-body">Thank you for helping us test Find funding for your business.</p>
+  <p class="govuk-body">This is a test site. After you press Start, you can use it for {{ accessHours }} hours.</p>
+  <p class="govuk-body">This link is only for you, so do not share it.</p>
+
+  <form method="post" action="/access/{{ code | urlencode }}" novalidate>
+    {{ govukButton({ text: "Start", preventDoubleClick: true }) }}
+  </form>
+{% endblock %}

@@ -4,6 +4,7 @@ import type { Config } from '../config'
 import { session } from '../middleware/session'
 import type { Services } from '../services'
 import { log } from '../../logger'
+import accessRoutes from './access/routes'
 import { describeRoutes } from './describe/routes'
 import fundingRoutes from './funding/routes'
 import journeyRoutes from './journey/routes'
@@ -32,6 +33,14 @@ export default function routes(config: Config, services: Services): Router {
   const secret = sessionSecret(config)
   const answers = session({ store: services.sessions, secret, production: config.production })
 
+  router.use(
+    accessRoutes({
+      links: services.accessLinks,
+      session: answers,
+      serviceUrl: config.serviceUrl,
+      production: config.production,
+    }),
+  )
   router.use(startRoutes({ ...start, session: answers }))
   router.use(journeyRoutes({ ...services, session: answers, startPage: startPage(start) }))
   if (services.interpreter) {
