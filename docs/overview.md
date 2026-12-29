@@ -60,15 +60,16 @@ Every request goes through the same steps, in the order they are written in `cre
 | 4 | In production, send plain HTTP to HTTPS | `server/middleware/setUpHttpsRedirect.ts` |
 | 5 | Ask for the shared password, unless the path is an open one or the visitor signed in with an access link | `server/middleware/setUpSitePassword.ts` |
 | 6 | Serve GOV.UK Frontend's styles, scripts, fonts and images from `/assets` | `server/middleware/setUpStaticResources.ts` |
-| 7 | The start page | `server/routes/index.ts` |
-| 8 | The pages for access links | `server/routes/access/routes.ts` |
-| 9 | The question pages | `server/routes/journey/routes.ts` |
-| 10 | The pages for describing a business, if the AI step is available | `server/routes/describe/routes.ts` |
-| 11 | Results, shortlist and the emailed link | `server/routes/funding/routes.ts` |
-| 12 | Anything not matched: the "Page not found" page | `server/app.ts` |
-| 13 | Any error: the "Sorry, there is a problem" page | `server/errorHandler.ts` |
+| 7 | Limit how many requests one visitor can make in a minute. Off without the password | `server/middleware/setUpVisitorLimits.ts` |
+| 8 | The start page | `server/routes/index.ts` |
+| 9 | The pages for access links | `server/routes/access/routes.ts` |
+| 10 | The question pages | `server/routes/journey/routes.ts` |
+| 11 | The pages for describing a business, if the AI step is available | `server/routes/describe/routes.ts` |
+| 12 | Results, shortlist and the emailed link | `server/routes/funding/routes.ts` |
+| 13 | Anything not matched: the "Page not found" page | `server/app.ts` |
+| 14 | Any error: the "Sorry, there is a problem" page | `server/errorHandler.ts` |
 
-Steps 9 to 11 each load the visitor's answers before their own pages, and only for their own pages. That is why the start page and `/health` work without Redis.
+Steps 10 to 12 each load the visitor's answers before their own pages, and only for their own pages. That is why the start page and `/health` work without Redis.
 
 A form page works the same way every time:
 

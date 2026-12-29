@@ -2,12 +2,13 @@ import { createHash } from 'node:crypto'
 import express, { type Request, type RequestHandler, type Response, type Router } from 'express'
 import type { Answers } from '../journey/answers'
 import { DESCRIBE, nextPath, tidy } from '../journey/steps'
-import { loggable } from '../../utils/loggable'
+import { loggable, LoggableError } from '../../utils/loggable'
 import { normalisePostcode, type Area, type PostcodeLookup } from '../../data/postcodes'
 import {
   checkedAnswers,
   checkedInterpretation,
   usableQuestion,
+  type Conversation,
   type Exchange,
   type Interpretation,
   type Interpreter,
@@ -114,6 +115,13 @@ export function describeRoutes({
     }
   }
 
+  // Calls the AI step, unless this visitor has used it too often. That is
+  // handled like any other failure of it.
+  async function interpret(res: Response, conversation: Conversation): Promise<Interpretation> {
+    if (!res.locals.mayUseAi()) throw new LoggableError('One visitor has reached the limit of calls to the AI step')
+    return checkedInterpretation(await interpreter.interpret(conversation))
+  }
+
   // A postcode in the description or a reply is looked up like any other.
   // If that fails, the postcode page asks for it.
   async function findArea(postcode: unknown): Promise<Area | undefined> {
@@ -179,9 +187,7 @@ export function describeRoutes({
     let interpretation: Interpretation
 
     try {
-      interpretation = checkedInterpretation(
-        await interpreter.interpret({ description: value, exchanges: [], today: today() }),
-      )
+      interpretation = await interpret(res, { description: value, exchanges: [], today: today() })
     } catch (err) {
       // A new description means the earlier answers need giving again, as
       // with a different company.
@@ -266,9 +272,7 @@ export function describeRoutes({
     let interpretation: Interpretation
 
     try {
-      interpretation = checkedInterpretation(
-        await interpreter.interpret({ description: answers.description ?? '', exchanges, today: today() }),
-      )
+      interpretation = await interpret(res, { description: answers.description ?? '', exchanges, today: today() })
     } catch (err) {
       await req.session.save({ ...answers, followUps })
       return notRead(res, 'your answer', err, req.session.answers)

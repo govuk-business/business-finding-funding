@@ -18,6 +18,9 @@ declare global {
       team?: boolean
       // When the access of someone who used an access link ends.
       accessEnds?: Date
+      // Counts one call to the AI step for this visitor, and says whether they
+      // may make it. See server/middleware/setUpVisitorLimits.ts.
+      mayUseAi: () => boolean
     }
   }
 }

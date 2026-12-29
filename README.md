@@ -256,6 +256,7 @@ The pages for describing a business take free text from anyone who can reach the
 - **Instructions in the text have little to act on.** The AI model has no tools, sees no secrets and no other visitor's text, and can only reply in the fixed form. Every value it returns is checked
 - **The only words of the model's that reach a page are a follow-up question.** It is shown as plain text. It is not used if it has a link or anything that looks like a web address, an email address, markup, a long number such as a phone or account number, or hidden characters. These checks cut down what planted text can do. They cannot catch every way of writing an address or a number
 - **Cost is limited.** The AI step is called at most `DESCRIBE_MAX_CALLS_PER_HOUR` times in an hour, for all visitors together. After that the normal question pages take over until calls pass out of the hour. The count is kept in the running process, so with more than one process each has its own count. Keep a spending limit on the provider's account as well
+- **One visitor cannot use it all.** Each visitor has a limit of their own. See [Limits for each visitor](#limits-for-each-visitor)
 - **In production the pages need the site password**, so a form on another site cannot use them
 
 `test/misuse.test.ts` checks each of these without calling a real model.
@@ -476,6 +477,23 @@ Someone with an access link cannot see or create other links. If they ask for a 
 Links are kept in Redis, or in memory when running locally without it. Redis deletes each one about 2 hours after it expires. The code in a link is not written to the app's logs, but Heroku's router logs the address of every request, so it is in Heroku's logs.
 
 The code is in `server/data/accessLinks.ts`, `server/routes/access/` and `server/middleware/setUpSitePassword.ts`.
+
+## Limits for each visitor
+
+So that one person cannot overload the site, or use up the calls to the AI step and Companies House that everyone shares, each visitor has a limit:
+
+| | Someone with an access link | The team |
+| --- | --- | --- |
+| Requests a minute | 60 | 120 |
+| Calls to the AI step an hour | 20 | 60 |
+
+Someone with an access link is counted by their own access. The team share one password, so they are counted by IP address: people in the same office share the team's limit.
+
+Answering a question is two requests: the answer, and the next page. One run through the questions is about 15 to 25 pages.
+
+Over the limit for requests, a page asks the visitor to wait a minute. Over the limit for the AI step, the normal question pages take over. The files under `/assets` and the health checks do not count.
+
+The limits are set in `server/middleware/setUpVisitorLimits.ts`. The counts are kept in the app's memory, so they start again when it restarts, and with more than one process each has its own. The limits are off when running locally without `SITE_PASSWORD`.
 
 ## Run it locally
 
