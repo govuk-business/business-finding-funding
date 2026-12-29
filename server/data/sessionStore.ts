@@ -1,7 +1,6 @@
-import { createClient } from '@redis/client'
 import type { Answers } from '../routes/journey/answers'
 import { LoggableError } from '../utils/loggable'
-import { log } from '../../logger'
+import redisClient from './redis'
 
 // Where the visitor's answers are kept: Redis for the live service, or
 // memory. The cookie that points to them, and reading them before each page,
@@ -21,29 +20,12 @@ export interface SessionStore {
   check: () => Promise<void>
 }
 
-// Redis, for the live service. Heroku Redis needs an encrypted connection,
-// but its certificates cannot be checked against a certificate authority,
-// so Heroku's instructions are to turn that check off.
+// Redis, for the live service.
 export function redisStore(
   url: string,
   { keyPrefix = 'session:' } = {},
 ): SessionStore & { close: () => Promise<void> } {
-  const encrypted = url.startsWith('rediss:')
-  const client = createClient({
-    url,
-    keyPrefix,
-    socket: encrypted ? { tls: true, rejectUnauthorized: false, connectTimeout: 5000 } : { connectTimeout: 5000 },
-    // Heroku closes connections that have been idle for 5 minutes.
-    pingInterval: 60_000,
-  })
-
-  // The client reconnects by itself, so log the problem rather than stop.
-  client.on('error', (err: Error) => {
-    log.error(`Redis error: ${err.message}`)
-  })
-  const connected = client.connect().catch((err: Error) => {
-    log.error(`Could not connect to Redis: ${err.message}`)
-  })
+  const { client, connected } = redisClient(url, keyPrefix)
 
   return {
     async get(id) {

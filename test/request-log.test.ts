@@ -108,6 +108,14 @@ test('a page is logged by its route, so a token in the address is not logged', a
   assert.ok(!lines.join('\n').includes(secret))
 })
 
+test('the code in an access link is not logged', async () => {
+  await get('/access/ZEBRAFINCH-code')
+
+  const [line] = await requestLines()
+  assert.equal(line.url.path, '/access/:code')
+  assert.ok(!lines.join('\n').includes('ZEBRAFINCH'))
+})
+
 test('the query string is not logged', async () => {
   await get('/?postcode=ZX9ZEBRA&name=ZEBRAFINCH')
 

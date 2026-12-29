@@ -8,7 +8,7 @@ If TypeScript or Node.js is new to you, read [TypeScript and Node.js for Java de
 
 A business answers a few questions and is shown the funding it could apply for: loans, grants and equity investment. It can shortlist schemes and email itself a link to its results.
 
-It is a proof of concept for GOV.UK Business, behind a shared password. It is a way to test the idea with businesses, not a live service.
+It is a proof of concept for GOV.UK Business, behind a shared password, or an access link for someone taking part in research. It is a way to test the idea with businesses, not a live service.
 
 ```mermaid
 flowchart LR
@@ -58,16 +58,17 @@ Every request goes through the same steps, in the order they are written in `cre
 | 2 | Add the security headers, and the header that keeps the site out of search results. Answer `/robots.txt`, before the HTTPS redirect and the password, so search engines are always told to stay away | `server/middleware/setUpWebSecurity.ts` |
 | 3 | `/health`, `/ping` and `/info`, before the HTTPS redirect and the password, because Kubernetes checks them over plain HTTP | `server/middleware/setUpHealthChecks.ts` |
 | 4 | In production, send plain HTTP to HTTPS | `server/middleware/setUpHttpsRedirect.ts` |
-| 5 | Ask for the shared password, unless the path is an open one | `server/middleware/setUpSitePassword.ts` |
+| 5 | Ask for the shared password, unless the path is an open one or the visitor signed in with an access link | `server/middleware/setUpSitePassword.ts` |
 | 6 | Serve GOV.UK Frontend's styles, scripts, fonts and images from `/assets` | `server/middleware/setUpStaticResources.ts` |
 | 7 | The start page | `server/routes/index.ts` |
-| 8 | The question pages | `server/routes/journey/routes.ts` |
-| 9 | The pages for describing a business, if the AI step is available | `server/routes/describe/routes.ts` |
-| 10 | Results, shortlist and the emailed link | `server/routes/funding/routes.ts` |
-| 11 | Anything not matched: the "Page not found" page | `server/app.ts` |
-| 12 | Any error: the "Sorry, there is a problem" page | `server/errorHandler.ts` |
+| 8 | The pages for access links | `server/routes/access/routes.ts` |
+| 9 | The question pages | `server/routes/journey/routes.ts` |
+| 10 | The pages for describing a business, if the AI step is available | `server/routes/describe/routes.ts` |
+| 11 | Results, shortlist and the emailed link | `server/routes/funding/routes.ts` |
+| 12 | Anything not matched: the "Page not found" page | `server/app.ts` |
+| 13 | Any error: the "Sorry, there is a problem" page | `server/errorHandler.ts` |
 
-Steps 8 to 10 each load the visitor's answers before their own pages, and only for their own pages. That is why the start page and `/health` work without Redis.
+Steps 9 to 11 each load the visitor's answers before their own pages, and only for their own pages. That is why the start page and `/health` work without Redis.
 
 A form page works the same way every time:
 

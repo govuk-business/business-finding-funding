@@ -13,6 +13,11 @@ declare global {
       // A new random value for each response, which scripts in the page need
       // to run. See server/middleware/setUpWebSecurity.ts.
       cspNonce: string
+      // Set for the team, who signed in with the password. See
+      // server/middleware/setUpSitePassword.ts.
+      team?: boolean
+      // When the access of someone who used an access link ends.
+      accessEnds?: Date
     }
   }
 }

@@ -1,4 +1,5 @@
 import type { Config } from '../config'
+import { MemoryAccessLinks, redisAccessLinks, type AccessLinks } from '../data/accessLinks'
 import {
   CompaniesHouseApi,
   FakeCompaniesHouse,
@@ -22,6 +23,8 @@ export interface Services {
   notify: Notify
   // Undefined in production if REDIS_URL is not set.
   sessions?: SessionStore
+  // Undefined in the same case.
+  accessLinks?: AccessLinks
   // The AI step for describing a business in your own words. That route is
   // not offered without it.
   interpreter?: Interpreter
@@ -61,12 +64,15 @@ export function createServices(config: Config): Services {
   const funding = config.fundingApiUrl ? new FundingApi(config.fundingApiUrl, config.fundingApiToken) : fileFunding()
 
   let sessions: SessionStore | undefined
+  let accessLinks: AccessLinks | undefined
 
   if (config.redisUrl) {
     sessions = redisStore(config.redisUrl)
+    accessLinks = redisAccessLinks(config.redisUrl)
   } else if (!config.production) {
     log.warn('REDIS_URL is not set, so answers will be kept in memory and lost when the app restarts')
     sessions = new MemoryStore()
+    accessLinks = new MemoryAccessLinks()
   }
 
   let interpreter: Interpreter | undefined
@@ -83,5 +89,5 @@ export function createServices(config: Config): Services {
     interpreter = new MadeUpInterpreter()
   }
 
-  return { companiesHouse, postcodes: new PostcodesIo(), funding, notify, sessions, interpreter }
+  return { companiesHouse, postcodes: new PostcodesIo(), funding, notify, sessions, accessLinks, interpreter }
 }

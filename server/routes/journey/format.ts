@@ -27,6 +27,15 @@ export function formatDate(isoDate: string): string {
   })
 }
 
+// In the UK's time, for example "23 July 2026 at 3:15pm".
+export function formatDateAndTime(date: Date): string {
+  const inUk = (options: Intl.DateTimeFormatOptions): string =>
+    date.toLocaleString('en-GB', { timeZone: 'Europe/London', ...options })
+  const day = inUk({ day: 'numeric', month: 'long', year: 'numeric' })
+  const time = inUk({ hour: 'numeric', minute: '2-digit', hour12: true })
+  return `${day} at ${time.replace(/\s/g, '').toLowerCase()}`
+}
+
 function plural(count: number, word: string): string {
   return `${count} ${word}${count === 1 ? '' : 's'}`
 }

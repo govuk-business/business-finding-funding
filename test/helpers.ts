@@ -7,6 +7,7 @@ import type { Config } from '../server/config'
 import { fileFunding } from '../server/data/funding/source'
 import { FakeNotify } from '../server/data/notify'
 import { FakePostcodes } from '../server/data/postcodes'
+import { MemoryAccessLinks } from '../server/data/accessLinks'
 import { MemoryStore } from '../server/data/sessionStore'
 
 export interface TestServer {
@@ -38,6 +39,7 @@ export async function startServer(config: Partial<Config> = {}, services: Partia
       funding: fileFunding(),
       notify: new FakeNotify(),
       sessions: new MemoryStore(),
+      accessLinks: new MemoryAccessLinks(),
       ...services,
     },
   )

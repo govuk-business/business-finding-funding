@@ -1,6 +1,7 @@
 {% extends "govuk/template.njk" %}
 
 {% from "govuk/components/back-link/macro.njk" import govukBackLink %}
+{% from "govuk/components/footer/macro.njk" import govukFooter %}
 {% from "govuk/components/phase-banner/macro.njk" import govukPhaseBanner %}
 
 {% set serviceName = "Find funding for your business" %}
@@ -22,6 +23,12 @@
   {% if backLink %}
     {{ govukBackLink({ href: backLink }) }}
   {% endif %}
+{% endblock %}
+
+{% block govukFooter %}
+  {{ govukFooter({
+    meta: { items: [{ href: "/access-links", text: "Access links for research (team only)" }] } if team else {}
+  }) }}
 {% endblock %}
 
 {% block bodyEnd %}

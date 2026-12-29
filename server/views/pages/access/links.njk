@@ -1,0 +1,113 @@
+{% extends "partials/layout.njk" %}
+
+{% from "govuk/components/button/macro.njk" import govukButton %}
+{% from "govuk/components/error-summary/macro.njk" import govukErrorSummary %}
+{% from "govuk/components/input/macro.njk" import govukInput %}
+{% from "govuk/components/notification-banner/macro.njk" import govukNotificationBanner %}
+{% from "govuk/components/radios/macro.njk" import govukRadios %}
+
+{% set title = "Access links for research" %}
+{% set pageTitle = ("Error: " if errors else "") + title %}
+{% set backLink = "/" %}
+
+{% block content %}
+  <div class="govuk-grid-row">
+    <div class="govuk-grid-column-two-thirds">
+      {% if errors %}
+        {% set errorList = [] %}
+        {% for name in ["label", "days", "uses"] %}
+          {% if errors[name] %}{% set errorList = (errorList.push(errors[name]), errorList) %}{% endif %}
+        {% endfor %}
+        {{ govukErrorSummary({ titleText: "There is a problem", errorList: errorList }) }}
+      {% endif %}
+
+      {% if created %}
+        {% set createdHtml %}
+          <p class="govuk-notification-banner__heading">The link for {{ created.label }} is ready</p>
+          <p class="govuk-body govuk-!-text-break-word">{{ created.address }}</p>
+          <p class="govuk-body">Copy it now. It will not be shown again.</p>
+        {% endset %}
+        {{ govukNotificationBanner({ html: createdHtml, type: "success" }) }}
+      {% endif %}
+
+      <h1 class="govuk-heading-l">{{ title }}</h1>
+
+      <p class="govuk-body">Give a link to someone taking part in user research, so they can use this site without the team’s password. After they press Start, they can use it for {{ accessHours }} hours.</p>
+
+      <h2 class="govuk-heading-m">Create a link</h2>
+
+      <form method="post" action="/access-links" novalidate>
+        {{ govukInput({
+          label: { text: "Label", classes: "govuk-label--s" },
+          hint: { text: "For example, Session 3. Do not use the person’s name." },
+          id: "label",
+          name: "label",
+          value: values.label,
+          autocomplete: "off",
+          errorMessage: errors.label and { text: errors.label.text }
+        }) }}
+
+        {% set dayItems = [] %}
+        {% for day in days %}
+          {% set dayItems = (dayItems.push({ value: day, text: day + (" day" if day == 1 else " days") }), dayItems) %}
+        {% endfor %}
+        {{ govukRadios({
+          name: "days",
+          idPrefix: "days",
+          value: values.days,
+          classes: "govuk-radios--inline",
+          fieldset: { legend: { text: "How long can the link be used to sign in?", classes: "govuk-fieldset__legend--s" } },
+          items: dayItems,
+          errorMessage: errors.days and { text: errors.days.text }
+        }) }}
+
+        {{ govukInput({
+          label: { text: "How many times can it be used to sign in?", classes: "govuk-label--s" },
+          hint: { text: "Someone who changes device uses it a second time" },
+          id: "uses",
+          name: "uses",
+          value: values.uses,
+          inputmode: "numeric",
+          classes: "govuk-input--width-2",
+          errorMessage: errors.uses and { text: errors.uses.text }
+        }) }}
+
+        {{ govukButton({ text: "Create link", preventDoubleClick: true }) }}
+      </form>
+
+      <h2 class="govuk-heading-m">Links</h2>
+
+      {% if links.length %}
+        <p class="govuk-body">Switching off a link also ends the access of anyone who has used it.</p>
+        <table class="govuk-table">
+          <thead class="govuk-table__head">
+            <tr class="govuk-table__row">
+              <th scope="col" class="govuk-table__header">Label</th>
+              <th scope="col" class="govuk-table__header">Can be used until</th>
+              <th scope="col" class="govuk-table__header">Sign-ins used</th>
+              <th scope="col" class="govuk-table__header"><span class="govuk-visually-hidden">Action</span></th>
+            </tr>
+          </thead>
+          <tbody class="govuk-table__body">
+            {% for link in links %}
+              <tr class="govuk-table__row">
+                <th scope="row" class="govuk-table__header govuk-!-text-break-word">{{ link.label }}</th>
+                <td class="govuk-table__cell">{{ link.until if link.usable else "Cannot be used again" }}</td>
+                <td class="govuk-table__cell">{{ link.used }} of {{ link.uses }}</td>
+                <td class="govuk-table__cell">
+                  <form method="post" action="/access-links/switch-off" novalidate>
+                    <input type="hidden" name="id" value="{{ link.id }}">
+                    {% set switchOffHtml %}Switch off<span class="govuk-visually-hidden"> the link for {{ link.label }}</span>{% endset %}
+                    {{ govukButton({ html: switchOffHtml, classes: "govuk-button--secondary govuk-!-margin-bottom-0" }) }}
+                  </form>
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      {% else %}
+        <p class="govuk-body">There are no links.</p>
+      {% endif %}
+    </div>
+  </div>
+{% endblock %}
