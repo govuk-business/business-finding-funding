@@ -6,6 +6,7 @@ import setUpHttpsRedirect from './middleware/setUpHttpsRedirect'
 import setUpRequestLog from './middleware/setUpRequestLog'
 import setUpSitePassword from './middleware/setUpSitePassword'
 import setUpStaticResources from './middleware/setUpStaticResources'
+import setUpVisitorLimits from './middleware/setUpVisitorLimits'
 import setUpWebSecurity from './middleware/setUpWebSecurity'
 import routes from './routes'
 import { createServices, type Services } from './services'
@@ -38,6 +39,7 @@ export default function createApp(config: Config, services: Services = createSer
     }),
   )
   app.use(setUpStaticResources())
+  app.use(setUpVisitorLimits({ on: Boolean(config.sitePassword) }))
 
   app.use(routes(config, services))
 
